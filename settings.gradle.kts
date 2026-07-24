@@ -79,6 +79,23 @@ buildscript {
   repositories {
     mavenCentral()
   }
+
+  // O nyx traz o JGit, que traz bcprov 1.75. Como o classpath do settings e pai
+  // do classpath dos projetos, esse bcprov 1.75 tem prioridade sobre o bcprov
+  // 1.77 que o AGP espera, e o AGP quebra ao gerar a debug keystore:
+  //   NoSuchFieldError: xmss_SHAKE128_512ph
+  //     at org.bouncycastle.operator.DefaultSignatureAlgorithmIdentifierFinder.<clinit>
+  // So acontece quando o nyx e aplicado, ou seja, em checkouts com historico git.
+  configurations.classpath {
+    resolutionStrategy {
+      force(
+        "org.bouncycastle:bcprov-jdk18on:1.77",
+        "org.bouncycastle:bcpkix-jdk18on:1.77",
+        "org.bouncycastle:bcutil-jdk18on:1.77"
+      )
+    }
+  }
+
   dependencies {
     classpath("com.mooltiverse.oss.nyx:gradle:2.5.2")
   }
