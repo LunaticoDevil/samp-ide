@@ -31,6 +31,21 @@ tasks.withType<KotlinCompile> {
   kotlinOptions.jvmTarget = "17"
 }
 
+// bcprov 1.75 e bcpkix 1.77 chegam por caminhos transitivos diferentes e acabam
+// no mesmo classpath. O bcpkix mais novo referencia campos que o bcprov 1.75 nao
+// tem, e o AGP quebra ao gerar a debug keystore:
+//   NoSuchFieldError: xmss_SHAKE128_512ph
+//     at org.bouncycastle.operator.DefaultSignatureAlgorithmIdentifierFinder.<clinit>
+configurations.all {
+  resolutionStrategy {
+    force(
+      "org.bouncycastle:bcprov-jdk18on:1.77",
+      "org.bouncycastle:bcpkix-jdk18on:1.77",
+      "org.bouncycastle:bcutil-jdk18on:1.77"
+    )
+  }
+}
+
 dependencies {
   implementation(projects.buildLogic.common)
   implementation(projects.buildLogic.desugaring)
