@@ -89,6 +89,122 @@ install_packages() {
   fi
 }
 
+# Whether apt can actually reach and verify the repository.
+# The signing key shipped in the bootstrap expired on 2025-02-18; AptKeyring (in the app)
+# replaces it with the owner's renewed key on startup. This checks whether that worked,
+# instead of assuming it did and dying halfway through the install.
+apt_repo_usable=unknown
+
+check_apt() {
+  if [ "$apt_repo_usable" != "unknown" ]; then
+    return 0
+  fi
+
+  # Which signing key is actually on disk. 'e7c8b536' is the renewed key that AptKeyring
+  # installs; 'f2135112' is the expired one from the bootstrap. Printed because the app
+  # installs the key silently, and without this there is no way to tell which one is in use.
+  keyfile="$SYSROOT/share/termux-keyring/itsaky.gpg"
+  if [ -f "$keyfile" ]; then
+    keyhash=$(sha256sum "$keyfile" | cut -c1-8)
+    case "$keyhash" in
+      e7c8b536) print_success "APT signing key: renewed ($keyhash)" ;;
+      f2135112) print_warn "APT signing key: EXPIRED ($keyhash) — the app did not replace it" ;;
+      *) print_warn "APT signing key: unrecognized ($keyhash)" ;;
+    esac
+  else
+    print_warn "APT signing key not found at $keyfile"
+  fi
+
+  print_info "Checking the package repository..."
+  apt_output=$(apt-get update 2>&1) || true
+
+  if echo "$apt_output" | grep -qiE "EXPKEYSIG|NO_PUBKEY|is not signed"; then
+    apt_repo_usable=false
+    print_warn "The repository signature could not be verified:"
+    echo "$apt_output" | grep -iE "EXPKEYSIG|NO_PUBKEY|is not signed" | head -2
+    print_warn "Falling back to installing packages directly from the repository."
+  elif echo "$apt_output" | grep -qiE "^Err:|Could not connect|Temporary failure"; then
+    apt_repo_usable=false
+    print_warn "The repository could not be reached. Falling back to direct downloads."
+  else
+    apt_repo_usable=true
+    print_success "Package repository is usable."
+  fi
+
+  echo ""
+}
+
+# Fallback that installs a package without apt, from the SAME repository over HTTPS.
+#
+# It reads the repository's own package index, takes the SHA-256 that the index publishes for
+# the package, downloads the .deb and refuses to install it unless the checksum matches. So
+# origin and integrity are still verified; what is lost, relative to apt, is the maintainer's
+# signature over the index itself.
+install_from_deb() {
+  repo="https://packages.androidide.com/apt/termux-main"
+  index="$TMPDIR/idesetup-Packages"
+
+  if [ ! -s "$index" ]; then
+    print_info "Downloading the package index..."
+    curl -fsSL -o "$index" "$repo/dists/stable/main/binary-${arch}/Packages" || {
+      print_err "Could not download the package index."
+      return 1
+    }
+  fi
+
+  debs=""
+  for pkg in "$@"; do
+    entry=$(awk -v p="$pkg" '
+      $1 == "Package:" { inpkg = ($2 == p) }
+      inpkg && $1 == "Filename:" { fn = $2 }
+      inpkg && $1 == "SHA256:" { sum = $2 }
+      inpkg && fn != "" && sum != "" { print fn " " sum; exit }
+    ' "$index")
+
+    if [ -z "$entry" ]; then
+      print_err "Package '$pkg' was not found in the repository index."
+      return 1
+    fi
+
+    filename=${entry%% *}
+    checksum=${entry##* }
+    deb="$TMPDIR/$(basename "$filename")"
+
+    print_info "Downloading $pkg..."
+    curl -fsSL -o "$deb" "$repo/$filename" || {
+      print_err "Could not download $pkg."
+      return 1
+    }
+
+    actual=$(sha256sum "$deb" | cut -d' ' -f1)
+    if [ "$actual" != "$checksum" ]; then
+      print_err "Checksum mismatch for $pkg. Refusing to install it."
+      rm -f "$deb"
+      return 1
+    fi
+
+    debs="$debs $deb"
+  done
+
+  # shellcheck disable=SC2086
+  dpkg -i $debs || return 1
+  # shellcheck disable=SC2086
+  rm -f $debs
+  return 0
+}
+
+# Installs packages through apt, or through the fallback when apt cannot verify the repo.
+install_packages_resilient() {
+  check_apt
+
+  if [ "$apt_repo_usable" = "true" ]; then
+    install_packages "$@" && return 0
+    print_warn "apt could not install: $*. Trying a direct download."
+  fi
+
+  install_from_deb "$@"
+}
+
 print_help() {
   echo "AndroidIDE build tools installer"
   echo "This script helps you easily install build tools in AndroidIDE."
@@ -174,10 +290,27 @@ download_comp() {
   jq_query=$2
   mdir=$3
   dname=$4
+  # regex matching the archive's file name, used when jq is unavailable
+  file_pattern=$5
 
   # Extract the Android SDK URL
   print_info "Extracting URL for $nm from manifest..."
-  url=$(jq -r "${jq_query}" "$downloaded_manifest")
+
+  if command -v jq >/dev/null 2>&1; then
+    url=$(jq -r "${jq_query}" "$downloaded_manifest")
+  else
+    # jq itself comes from the package repository, so it may not be installed when the
+    # repository is unreachable. The manifest is a flat list of URLs; matching the archive
+    # name is enough to pick the right one.
+    print_warn "jq is not installed, reading the manifest with grep instead."
+    url=$(grep -o "https://[^\"]*${file_pattern}" "$downloaded_manifest" | head -1)
+  fi
+
+  if [ -z "$url" ] || [ "$url" = "null" ]; then
+    print_err "Could not find the download URL for $nm in the manifest."
+    exit 1
+  fi
+
   print_success "Found URL: $url"
   echo ""
 
@@ -324,7 +457,13 @@ fi
 # Install required packages
 print_info "Installing required packages.."
 # shellcheck disable=SC2086
-install_packages $pkgs && print_success "Packages installed"
+if install_packages_resilient $pkgs; then
+  print_success "Packages installed"
+else
+  # Not fatal: the only one this script truly needs is curl, and it ships with the bootstrap.
+  # jq is used to read the manifest, and there is a grep fallback for it below.
+  print_warn "Could not install: $pkgs. Continuing — the setup will work around it."
+fi
 echo ""
 
 # Download the manifest.json file
@@ -334,22 +473,47 @@ curl -L -o "$downloaded_manifest" "$manifest" && print_success "Manifest file do
 echo ""
 
 # Install the Android SDK
-download_comp "Android SDK" ".android_sdk" "$install_dir" "android-sdk"
+download_comp "Android SDK" ".android_sdk" "$install_dir" "android-sdk" "android-sdk\.tar\.xz"
 
 # Install build tools
-download_comp "Android SDK Build Tools" ".build_tools | .${arch} | .${sdk_version}" "$install_dir/android-sdk" "android-sdk-build-tools"
+download_comp "Android SDK Build Tools" ".build_tools | .${arch} | .${sdk_version}" "$install_dir/android-sdk" "android-sdk-build-tools" "build-tools-${sdkver_org}-${arch}\.tar\.xz"
 
 # Install platform tools
-download_comp "Android SDK Platform Tools" ".platform_tools | .${arch} | .${sdk_version}" "$install_dir/android-sdk" "android-sdk-platform-tools"
+download_comp "Android SDK Platform Tools" ".platform_tools | .${arch} | .${sdk_version}" "$install_dir/android-sdk" "android-sdk-platform-tools" "platform-tools-${sdkver_org}-${arch}\.tar\.xz"
 
 if [ "$with_cmdline" = true ]; then
   # Install the Command Line tools
-  download_comp "Command-line tools" ".cmdline_tools" "$install_dir/android-sdk" "cmdline-tools"
+  download_comp "Command-line tools" ".cmdline_tools" "$install_dir/android-sdk" "cmdline-tools" "cmdline-tools\.tar\.xz"
 fi
 
 # Install JDK
+# The dependencies are listed explicitly because the fallback path uses dpkg, which does not
+# resolve them on its own. A missing libjpeg-turbo leaves openjdk unpacked but unconfigured,
+# which means no 'java' on PATH and no symlink in $PREFIX/opt — and the IDE then reports that
+# no JDK is installed, with no hint as to why.
 print_info "Installing package: 'openjdk-$jdk_version'"
-install_packages "openjdk-$jdk_version" && print_info "JDK $jdk_version has been installed."
+if install_packages_resilient zlib libiconv libjpeg-turbo "openjdk-$jdk_version"; then
+  print_success "JDK $jdk_version has been installed."
+else
+  print_err "Could not install the JDK. AndroidIDE will not be able to build projects."
+  print_err "Run this script again once the network is back, or install it manually with:"
+  print_err "  pkg install openjdk-$jdk_version"
+  exit 1
+fi
+
+# The IDE only considers the JDK installed if it can actually run it, so verify here rather
+# than letting the user find out on the setup screen with no explanation.
+if [ -x "$SYSROOT/opt/openjdk-${jdk_version}.0/bin/java" ]; then
+  "$SYSROOT/opt/openjdk-${jdk_version}.0/bin/java" -version 2>&1 | head -1
+elif [ -x "$SYSROOT/opt/openjdk/bin/java" ]; then
+  "$SYSROOT/opt/openjdk/bin/java" -version 2>&1 | head -1
+else
+  print_err "The JDK was installed but no runnable 'java' was found under $SYSROOT/opt."
+  print_err "Contents of $SYSROOT/opt:"
+  ls -l "$SYSROOT/opt" || true
+  exit 1
+fi
+echo ""
 
 jdk_dir="$SYSROOT/opt/openjdk"
 
