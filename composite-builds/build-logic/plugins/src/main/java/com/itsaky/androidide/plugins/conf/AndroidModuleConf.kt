@@ -23,6 +23,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.FilterConfiguration
 import com.android.build.api.variant.impl.getFilter
 import com.android.build.gradle.BaseExtension
+import com.itsaky.androidide.build.config.AbiConfig
 import com.itsaky.androidide.build.config.BuildConfig
 import com.itsaky.androidide.build.config.FDroidConfig
 import com.itsaky.androidide.build.config.isFDroidBuild
@@ -33,20 +34,13 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Provider
 
-/**
- * ABIs for which the product flavors will be created.
- * The keys in this map are the names of the product flavors whereas,
- * the value for each flavor is a number that will be incremented to the base version code of the IDE
- * and set as the version code of that flavor.
- *
- * For example, if the base version code of the IDE is 270 (for v2.7.0), then for arm64-v8a
- * flavor, the version code will be `100 * 270 + 1` i.e. `27001`
- */
-internal val flavorsAbis = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
-
 fun Project.configureAndroidModule(
   coreLibDesugDep: Provider<MinimalExternalModuleDependency>
 ) {
+  // read once, here: the onVariants callback below must not touch the Project instance
+  val abis = AbiConfig.enabledAbis(project)
+  val baseVersionCode = projectVersionCode
+
   val isAppModule = plugins.hasPlugin("com.android.application")
   assert(
     isAppModule || plugins.hasPlugin("com.android.library")
@@ -133,7 +127,7 @@ fun Project.configureAndroidModule(
           if (isFDroidBuild) {
             include(FDroidConfig.fDroidBuildArch!!)
           } else {
-            include(*flavorsAbis.keys.toTypedArray())
+            include(*abis.keys.toTypedArray())
           }
         }
       }
@@ -143,12 +137,12 @@ fun Project.configureAndroidModule(
           variant.outputs.forEach { output ->
 
             // version code increment
-            val verCodeIncr = flavorsAbis[output.getFilter(
+            val verCodeIncr = abis[output.getFilter(
               FilterConfiguration.FilterType.ABI
             )?.identifier]
               ?: throw UnsupportedOperationException("Universal APKs are not supported!")
 
-            output.versionCode.set(100 * projectVersionCode + verCodeIncr)
+            output.versionCode.set(100 * baseVersionCode + verCodeIncr)
           }
         }
       }
@@ -156,7 +150,7 @@ fun Project.configureAndroidModule(
       defaultConfig {
         ndk {
           abiFilters.clear()
-          abiFilters += flavorsAbis.keys
+          abiFilters += abis.keys
         }
       }
     }

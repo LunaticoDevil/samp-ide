@@ -17,6 +17,7 @@
 
 package com.itsaky.androidide.plugins.tasks
 
+import com.itsaky.androidide.build.config.AbiConfig
 import com.itsaky.androidide.build.config.FDroidConfig
 import com.itsaky.androidide.plugins.util.DownloadUtils
 import com.itsaky.androidide.plugins.util.ELFUtils
@@ -77,8 +78,10 @@ abstract class SetupAapt2Task : DefaultTask() {
       return
     }
 
-    // When not building for F-Droid, download aapt2 files from GitHub
-    AAPT2_CHECKSUMS.forEach { (arch, checksum) ->
+    // When not building for F-Droid, download aapt2 files from GitHub.
+    // Only for the ABIs this build produces — see AbiConfig.
+    val abis = AbiConfig.enabledAbis(project).keys
+    AAPT2_CHECKSUMS.filterKeys(abis::contains).forEach { (arch, checksum) ->
       val file = outputDirectory.file("${arch}/libaapt2.so").get().asFile
       file.parentFile.deleteRecursively()
       file.parentFile.mkdirs()

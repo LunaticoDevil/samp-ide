@@ -17,6 +17,7 @@
 
 package com.itsaky.androidide.plugins
 
+import com.itsaky.androidide.build.config.AbiConfig
 import com.itsaky.androidide.plugins.util.DownloadUtils
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -48,15 +49,33 @@ class TerminalBootstrapPackagesPlugin : Plugin<Project> {
 
     private const val PACKAGES_DOWNLOAD_URL =
       "https://github.com/AndroidIDEOfficial/terminal-packages/releases/download/bootstrap-%1\$s/bootstrap-%2\$s.zip"
+
+    /**
+     * Preprocessor guard for each bootstrap architecture.
+     */
+    private val ARCH_GUARDS = mapOf(
+      "aarch64" to "__aarch64__",
+      "arm" to "__arm__",
+      "x86_64" to "__x86_64__"
+    )
   }
 
   override fun apply(target: Project) {
     target.run {
 
+      // only download the bootstraps for the ABIs this build actually produces
+      val arches = AbiConfig.enabledAbis(project).keys
+        .map(AbiConfig.ABI_TO_BOOTSTRAP_ARCH::getValue)
+        .toSet()
+
+      check(arches.isNotEmpty()) {
+        "No bootstrap packages to download. Check the '${AbiConfig.PROP_BUILD_ABIS}' property."
+      }
+
       val bootstrapOut = project.layout.buildDirectory.dir("bootstrap-packages")
         .get().asFile
 
-      val files = BOOTSTRAP_PACKAGES.map { (arch, sha256) ->
+      val files = BOOTSTRAP_PACKAGES.filterKeys(arches::contains).map { (arch, sha256) ->
         val file = File(bootstrapOut, "bootstrap-${arch}.zip")
         file.parentFile.mkdirs()
 
@@ -70,27 +89,34 @@ class TerminalBootstrapPackagesPlugin : Plugin<Project> {
         return@map arch to file
       }.toMap()
 
-      project.file("src/main/cpp/termux-bootstrap-zip.S").writeText(
-        """
-             .global blob
-             .global blob_size
-             .section .rodata
-         blob:
-        #if defined __aarch64__
-             .incbin "${escapePathOnWindows(files["aarch64"]!!.absolutePath)}"
-         #elif defined __arm__
-             .incbin "${escapePathOnWindows(files["arm"]!!.absolutePath)}"
-         #elif defined __x86_64__
-             .incbin "${escapePathOnWindows(files["x86_64"]!!.absolutePath)}"
-         #else
-         # error Unsupported arch
-         #endif
-         1:
-         blob_size:
-             .int 1b - blob
-         
-      """.trimIndent()
+      // built line by line instead of with a raw string: interpolating the (variable length)
+      // branch list into a trimIndent()'d template makes the resulting indentation depend on
+      // the interpolated content
+      val lines = mutableListOf(
+        "    .global blob",
+        "    .global blob_size",
+        "    .section .rodata",
+        "blob:"
       )
+
+      files.entries.forEachIndexed { index, (arch, file) ->
+        val directive = if (index == 0) "#if" else "#elif"
+        lines += "$directive defined ${ARCH_GUARDS.getValue(arch)}"
+        lines += "    .incbin \"${escapePathOnWindows(file.absolutePath)}\""
+      }
+
+      lines += listOf(
+        "#else",
+        "# error Unsupported arch",
+        "#endif",
+        "1:",
+        "blob_size:",
+        "    .int 1b - blob",
+        ""
+      )
+
+      project.file("src/main/cpp/termux-bootstrap-zip.S")
+        .writeText(lines.joinToString("\n"))
     }
   }
 
