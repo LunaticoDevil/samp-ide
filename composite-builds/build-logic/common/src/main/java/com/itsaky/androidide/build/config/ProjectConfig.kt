@@ -130,11 +130,23 @@ val Project.publishingVersion: String
  */
 val Project.downloadVersion: String
   get() {
-    return if (CI.isCiBuild || isFDroidBuild) {
-      publishingVersion
-    } else {
-      // sometimes, when working locally, Gradle fails to download the latest snapshot version
-      // this may cause issues while initializing the project in AndroidIDE
-      VersionUtils.getLatestSnapshotVersion("gradle-plugin")
+    if (isFDroidBuild) {
+      return publishingVersion
     }
+
+    // Esta versao vai para o androidide.init.gradle embutido no APK, e e usada
+    // pelos PROJETOS DO USUARIO para resolver 'com.itsaky.androidide:gradle-plugin'.
+    // Ela precisa existir em algum repositorio publico.
+    //
+    // Nao podemos usar publishingVersion aqui: em build de CI fora da main ela vira
+    // '<versao>-<commit>-SNAPSHOT', que so existiria se o snapshot fosse publicado —
+    // e o repositorio de snapshots do upstream (s01.oss.sonatype.org) foi desativado
+    // em 2025. O resultado era todo projeto do usuario falhar na configuracao com
+    // "Could not find com.itsaky.androidide:gradle-plugin:...-SNAPSHOT".
+    //
+    // O fallback local (VersionUtils.getLatestSnapshotVersion) consulta o mesmo
+    // repositorio morto, entao tambem nao serve.
+    //
+    // simpleVersionName e a versao base (ex.: 2.7.1-beta), publicada no Maven Central.
+    return simpleVersionName
   }
