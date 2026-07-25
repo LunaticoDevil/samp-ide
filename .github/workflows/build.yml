@@ -11,6 +11,9 @@ on:
 env:
   BUILD_JAVA_VERSION: '17'
   BUILD_JAVA_DIST: 'temurin'
+  # onde o AGP procura a debug keystore
+  ANDROID_PREFS_ROOT: ${{ github.workspace }}/.androidprefs
+  ANDROID_SDK_HOME: ${{ github.workspace }}/.androidprefs
 
 jobs:
   build_apk:
@@ -42,18 +45,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      # AGP falha ao gerar a debug keystore sozinho (conflito de versoes do
-      # BouncyCastle no classpath: NoSuchFieldError xmss_SHAKE128_512ph).
-      # Criar a keystore antes com keytool evita esse caminho de codigo.
-      - name: Create debug keystore
+      # Usa a debug keystore versionada em ci/ em vez de gerar uma nova a cada run.
+      # Gerando, cada build saia assinado com uma chave diferente, e o Android
+      # recusa instalar por cima ("App not installed") — obrigando a desinstalar,
+      # o que apaga o ambiente Linux e as ferramentas do usuario a cada
+      # atualizacao. ANDROID_PREFS_ROOT/ANDROID_SDK_HOME fixam onde o AGP procura.
+      - name: Install debug keystore
         run: |
-          mkdir -p ~/.android
-          keytool -genkeypair -v \
-            -keystore ~/.android/debug.keystore \
-            -storepass android -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10950 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$ANDROID_PREFS_ROOT/.android" ~/.android
+          cp ci/debug.keystore "$ANDROID_PREFS_ROOT/.android/debug.keystore"
+          cp ci/debug.keystore ~/.android/debug.keystore
 
       - name: Assemble debug APK
         run: ./gradlew :core:app:assembleDebug --stacktrace
