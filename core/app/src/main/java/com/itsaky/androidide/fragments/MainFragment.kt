@@ -4,12 +4,12 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.itsaky.androidide.activities.MainActivity
 import com.itsaky.androidide.app.BaseIDEActivity
@@ -20,6 +20,12 @@ import com.itsaky.androidide.projecthub.ProjectHubViewModelFactory
 import com.itsaky.androidide.projecthub.databinding.FragmentProjectHubBinding
 import com.itsaky.androidide.projecthub.model.HubProject
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
+import com.itsaky.androidide.projecthub.model.ProjectHubDisplaySettings
+import com.itsaky.androidide.projecthub.model.ProjectHubFilter
+import com.itsaky.androidide.projecthub.model.ProjectHubViewMode
+import com.itsaky.androidide.projecthub.model.effectiveDisplaySettings
+import com.itsaky.androidide.projecthub.ui.ProjectHubActionItem
+import com.itsaky.androidide.projecthub.ui.ProjectHubActionMenu
 import com.itsaky.androidide.projecthub.ui.ProjectHubAdapter
 import com.itsaky.androidide.projecthub.ui.ProjectHubDialogs
 import com.itsaky.androidide.resources.R.string
@@ -38,6 +44,7 @@ import org.slf4j.LoggerFactory
 import java.io.File
 import java.util.concurrent.CancellationException
 import com.itsaky.androidide.projecthub.R as ProjectHubR
+import com.itsaky.androidide.resources.R as ResourcesR
 
 class MainFragment : BaseFragment() {
 
@@ -52,7 +59,9 @@ class MainFragment : BaseFragment() {
     get() = checkNotNull(_binding)
 
   private lateinit var adapter: ProjectHubAdapter
+  private var dialogController: ProjectHubDialogs? = null
   private var catalog = ProjectHubCatalog()
+  private var updatingControls = false
 
   override fun onCreateView(
     inflater: LayoutInflater,
@@ -71,23 +80,49 @@ class MainFragment : BaseFragment() {
       onProjectLongClick = { project, anchor -> dialogs().showProjectOptions(project, anchor) },
       onGroupClick = { group ->
         dialogs().showGroup(group, catalog, ::openPersistedProject)
+      },
+      onGroupLongClick = { group, anchor ->
+        dialogs().showGroupOptions(group, catalog, anchor, ::openPersistedProject)
       }
     )
 
-    binding.projectHubList.layoutManager = GridLayoutManager(
-      requireContext(),
-      if (resources.configuration.screenWidthDp >= 600) 2 else 1
-    )
     binding.projectHubList.adapter = adapter
     binding.projectHubActions.setOnClickListener(::showActionMenu)
+    binding.projectHubGridColumns.setOnClickListener {
+      dialogs().showGridColumnPicker(catalog.effectiveDisplaySettings.gridColumns)
+    }
+    binding.projectHubFilter.addOnButtonCheckedListener { _, checkedId, checked ->
+      if (!checked || updatingControls) return@addOnButtonCheckedListener
+      projectHubViewModel.updateFilter(when (checkedId) {
+        ProjectHubR.id.project_hub_filter_groups -> ProjectHubFilter.GROUPS
+        ProjectHubR.id.project_hub_filter_projects -> ProjectHubFilter.PROJECTS
+        else -> ProjectHubFilter.ALL
+      })
+    }
+    binding.projectHubViewMode.addOnButtonCheckedListener { _, checkedId, checked ->
+      if (!checked || updatingControls) return@addOnButtonCheckedListener
+      projectHubViewModel.updateViewMode(
+        if (checkedId == ProjectHubR.id.project_hub_view_grid) {
+          ProjectHubViewMode.GRID
+        } else {
+          ProjectHubViewMode.LIST
+        }
+      )
+    }
 
     projectHubViewModel.state.observe(viewLifecycleOwner) { state ->
       catalog = state.catalog
-      adapter.submitCatalog(catalog)
+      val settings = catalog.effectiveDisplaySettings
+      adapter.submitCatalog(catalog, settings.filter, settings.viewMode)
+      applyDisplaySettings(settings)
       binding.projectHubActions.isEnabled = !state.isLoading
-      binding.projectHubEmpty.isVisible = !state.isLoading &&
-        catalog.groups.isEmpty() && catalog.projects.isEmpty()
-      binding.projectHubList.isVisible = catalog.groups.isNotEmpty() || catalog.projects.isNotEmpty()
+      val visibleItems = when (settings.filter) {
+        ProjectHubFilter.ALL -> catalog.groups.size + catalog.projects.count { it.groupId == null }
+        ProjectHubFilter.GROUPS -> catalog.groups.size
+        ProjectHubFilter.PROJECTS -> catalog.projects.count { it.groupId == null }
+      }
+      binding.projectHubEmpty.isVisible = !state.isLoading && visibleItems == 0
+      binding.projectHubList.isVisible = visibleItems > 0
     }
   }
 
@@ -99,31 +134,90 @@ class MainFragment : BaseFragment() {
   }
 
   override fun onDestroyView() {
+    dialogController?.dismissAll()
+    dialogController = null
     binding.projectHubList.adapter = null
     _binding = null
     super.onDestroyView()
   }
 
   private fun showActionMenu(anchor: View) {
-    PopupMenu(requireContext(), anchor).apply {
-      menu.add(0, ACTION_CREATE_PROJECT, 0, string.create_project)
-      menu.add(0, ACTION_OPEN_PROJECT, 1, string.msg_open_existing_project)
-      menu.add(0, ACTION_CLONE_REPOSITORY, 2, string.git_clone_repo)
-      menu.add(0, ACTION_CREATE_GROUP, 3, ProjectHubR.string.project_hub_create_group)
-      setOnMenuItemClickListener { item ->
-        when (item.itemId) {
-          ACTION_CREATE_PROJECT -> selectDestination { groupId ->
-            projectHubViewModel.pendingGroupId = groupId
-            showCreateProject()
-          }
-          ACTION_OPEN_PROJECT -> selectDestination(::pickProjectDirectory)
-          ACTION_CLONE_REPOSITORY -> selectDestination(::cloneGitRepo)
-          ACTION_CREATE_GROUP -> dialogs().showCreateGroup(catalog)
+    ProjectHubActionMenu.show(
+      context = requireContext(),
+      anchor = anchor,
+      aboveAnchor = true,
+      items = listOf(
+        ProjectHubActionItem(
+          ACTION_CREATE_PROJECT,
+          ProjectHubR.string.project_hub_create_project,
+          ResourcesR.drawable.ic_add
+        ),
+        ProjectHubActionItem(
+          ACTION_OPEN_PROJECT,
+          ProjectHubR.string.project_hub_open_project,
+          ResourcesR.drawable.ic_folder
+        ),
+        ProjectHubActionItem(
+          ACTION_CLONE_REPOSITORY,
+          ProjectHubR.string.project_hub_clone_repository,
+          ResourcesR.drawable.ic_git
+        ),
+        ProjectHubActionItem(
+          ACTION_CREATE_GROUP,
+          ProjectHubR.string.project_hub_create_group,
+          ResourcesR.drawable.ic_new_folder
+        )
+      )
+    ) { action ->
+      when (action) {
+        ACTION_CREATE_PROJECT -> selectDestination { groupId ->
+          projectHubViewModel.pendingGroupId = groupId
+          showCreateProject()
         }
-        true
+        ACTION_OPEN_PROJECT -> selectDestination(::pickProjectDirectory)
+        ACTION_CLONE_REPOSITORY -> selectDestination(::cloneGitRepo)
+        ACTION_CREATE_GROUP -> dialogs().showCreateGroup(catalog)
       }
-      show()
     }
+  }
+
+  private fun applyDisplaySettings(settings: ProjectHubDisplaySettings) {
+    val currentLayout = binding.projectHubList.layoutManager
+    when (settings.viewMode) {
+      ProjectHubViewMode.LIST -> {
+        if (currentLayout !is LinearLayoutManager || currentLayout is GridLayoutManager) {
+          binding.projectHubList.layoutManager = LinearLayoutManager(requireContext())
+        }
+      }
+      ProjectHubViewMode.GRID -> {
+        if (currentLayout !is GridLayoutManager || currentLayout.spanCount != settings.gridColumns) {
+          binding.projectHubList.layoutManager = GridLayoutManager(
+            requireContext(),
+            settings.gridColumns
+          )
+        }
+      }
+    }
+
+    updatingControls = true
+    binding.projectHubFilter.check(when (settings.filter) {
+      ProjectHubFilter.ALL -> ProjectHubR.id.project_hub_filter_all
+      ProjectHubFilter.GROUPS -> ProjectHubR.id.project_hub_filter_groups
+      ProjectHubFilter.PROJECTS -> ProjectHubR.id.project_hub_filter_projects
+    })
+    binding.projectHubViewMode.check(
+      if (settings.viewMode == ProjectHubViewMode.GRID) {
+        ProjectHubR.id.project_hub_view_grid
+      } else {
+        ProjectHubR.id.project_hub_view_list
+      }
+    )
+    updatingControls = false
+    binding.projectHubGridColumns.isVisible = settings.viewMode == ProjectHubViewMode.GRID
+    binding.projectHubGridColumns.text = getString(
+      ProjectHubR.string.project_hub_grid_columns_value,
+      settings.gridColumns
+    )
   }
 
   private fun selectDestination(action: (String?) -> Unit) {
@@ -248,7 +342,11 @@ class MainFragment : BaseFragment() {
   }
 
   private fun dialogs(): ProjectHubDialogs {
-    return ProjectHubDialogs(requireContext(), layoutInflater, projectHubViewModel)
+    return dialogController ?: ProjectHubDialogs(
+      requireContext(),
+      layoutInflater,
+      projectHubViewModel
+    ).also { dialogController = it }
   }
 
   class GitCloneProgressMonitor(

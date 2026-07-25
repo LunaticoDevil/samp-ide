@@ -24,6 +24,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.fragment.ktx)
   implementation(libs.androidx.recyclerview)
+  implementation(libs.common.glide)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.google.gson)
   implementation(libs.google.material)

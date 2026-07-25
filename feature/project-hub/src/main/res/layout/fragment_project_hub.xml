@@ -1,29 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<androidx.constraintlayout.widget.ConstraintLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="match_parent">
 
+  <LinearLayout
+    android:id="@+id/project_hub_controls"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:background="?attr/colorSurface"
+    android:elevation="@dimen/project_hub_controls_elevation"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/content_padding_double"
+    android:paddingTop="@dimen/content_padding"
+    android:paddingEnd="@dimen/content_padding_double"
+    android:paddingBottom="@dimen/content_padding"
+    app:layout_constraintEnd_toEndOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintTop_toTopOf="parent">
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+      android:id="@+id/project_hub_filter"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      app:selectionRequired="true"
+      app:singleSelection="true">
+
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/project_hub_filter_all"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:checkable="true"
+        android:minWidth="0dp"
+        android:text="@string/project_hub_filter_all" />
+
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/project_hub_filter_groups"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:checkable="true"
+        android:minWidth="0dp"
+        android:text="@string/project_hub_filter_groups" />
+
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/project_hub_filter_projects"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:checkable="true"
+        android:minWidth="0dp"
+        android:text="@string/project_hub_filter_projects" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding"
+      android:gravity="center_vertical|end"
+      android:orientation="horizontal">
+
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/project_hub_view_label"
+        android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
+
+      <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/project_hub_view_mode"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_view_list"
+          style="@style/Widget.Material3.Button.IconButton.Outlined"
+          android:layout_width="@dimen/project_hub_view_button_size"
+          android:layout_height="@dimen/project_hub_view_button_size"
+          android:checkable="true"
+          android:contentDescription="@string/project_hub_view_list"
+          app:icon="@drawable/ic_project_hub_list" />
+
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_view_grid"
+          style="@style/Widget.Material3.Button.IconButton.Outlined"
+          android:layout_width="@dimen/project_hub_view_button_size"
+          android:layout_height="@dimen/project_hub_view_button_size"
+          android:checkable="true"
+          android:contentDescription="@string/project_hub_view_grid"
+          app:icon="@drawable/ic_project_hub_grid" />
+      </com.google.android.material.button.MaterialButtonToggleGroup>
+
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/project_hub_grid_columns"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/content_padding"
+        android:contentDescription="@string/project_hub_grid_columns"
+        tools:text="3 por linha" />
+    </LinearLayout>
+  </LinearLayout>
+
   <androidx.recyclerview.widget.RecyclerView
     android:id="@+id/project_hub_list"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_width="0dp"
+    android:layout_height="0dp"
     android:clipToPadding="false"
     android:paddingStart="@dimen/content_padding"
     android:paddingTop="@dimen/content_padding"
     android:paddingEnd="@dimen/content_padding"
     android:paddingBottom="@dimen/project_hub_list_bottom_padding"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintTop_toBottomOf="@id/project_hub_controls"
     tools:listitem="@layout/layout_project_hub_project_card" />
 
   <LinearLayout
     android:id="@+id/project_hub_empty"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_width="0dp"
+    android:layout_height="0dp"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="@dimen/content_padding_triple">
+    android:padding="@dimen/content_padding_triple"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintTop_toBottomOf="@id/project_hub_controls">
 
     <ImageView
       android:layout_width="@dimen/project_hub_empty_icon_size"
@@ -54,9 +166,9 @@
     android:id="@+id/project_hub_actions"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_gravity="bottom|end"
     android:layout_margin="@dimen/content_padding_double"
     android:contentDescription="@string/project_hub_actions"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"
     app:srcCompat="@drawable/ic_add" />
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

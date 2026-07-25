@@ -63,4 +63,32 @@ class ProjectMetadataDetectorTest {
     assertThat(refreshed.status).isEqualTo(ProjectStatus.ATTENTION)
     assertThat(refreshed.language).isEqualTo("Pawn")
   }
+
+  @Test
+  fun `detects raster launcher icon when available`() {
+    val icon = File(root, "app/src/main/res/mipmap-xxhdpi/ic_launcher.webp").apply {
+      parentFile?.mkdirs()
+      writeBytes(byteArrayOf(1, 2, 3))
+    }
+
+    val project = ProjectMetadataDetector.inspect(root)
+
+    assertThat(project.iconPath).isEqualTo(icon.canonicalPath)
+  }
+
+  @Test
+  fun `uses custom launcher name declared in manifest`() {
+    File(root, "app/src/main/AndroidManifest.xml").apply {
+      parentFile?.mkdirs()
+      writeText("""<manifest><application android:icon="@mipmap/meu_icone" /></manifest>""")
+    }
+    val icon = File(root, "app/src/main/res/mipmap-hdpi/meu_icone.png").apply {
+      parentFile?.mkdirs()
+      writeBytes(byteArrayOf(1, 2, 3))
+    }
+
+    val project = ProjectMetadataDetector.inspect(root)
+
+    assertThat(project.iconPath).isEqualTo(icon.canonicalPath)
+  }
 }

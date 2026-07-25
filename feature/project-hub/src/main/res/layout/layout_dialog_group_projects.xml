@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical">
+
+  <TextView
+    android:id="@+id/group_projects_hint"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/content_padding_triple"
+    android:paddingTop="@dimen/content_padding"
+    android:paddingEnd="@dimen/content_padding_triple"
+    android:paddingBottom="@dimen/content_padding"
+    android:text="@string/project_hub_manage_projects_hint"
+    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/project_hub_group_dialog_height">
+
+    <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/group_projects_list"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:clipToPadding="false"
+      android:paddingStart="@dimen/content_padding"
+      android:paddingEnd="@dimen/content_padding"
+      android:paddingBottom="@dimen/content_padding_double"
+      tools:listitem="@layout/layout_project_hub_project_card" />
+
+    <TextView
+      android:id="@+id/group_projects_empty"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:gravity="center"
+      android:padding="@dimen/content_padding_triple"
+      android:text="@string/project_hub_group_projects_empty"
+      android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+  </FrameLayout>
+</LinearLayout>

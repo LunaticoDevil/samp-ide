@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.button.MaterialButton
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  style="@style/Widget.Material3.Button.TextButton.Icon"
+  android:layout_width="match_parent"
+  android:layout_height="@dimen/project_hub_action_item_height"
+  android:gravity="center_vertical|start"
+  android:textAlignment="viewStart"
+  app:iconGravity="textStart"
+  app:iconPadding="@dimen/content_padding"
+  tools:icon="@drawable/ic_add"
+  tools:text="Criar projeto" />

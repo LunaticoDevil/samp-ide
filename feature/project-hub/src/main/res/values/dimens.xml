@@ -10,4 +10,13 @@
   <dimen name="project_hub_project_card_min_height">128dp</dimen>
   <dimen name="project_hub_project_icon_size">48dp</dimen>
   <dimen name="project_hub_status_size">12dp</dimen>
+  <dimen name="project_hub_controls_elevation">1dp</dimen>
+  <dimen name="project_hub_view_button_size">48dp</dimen>
+  <dimen name="project_hub_action_menu_width">280dp</dimen>
+  <dimen name="project_hub_action_menu_corner_radius">16dp</dimen>
+  <dimen name="project_hub_action_menu_elevation">8dp</dimen>
+  <dimen name="project_hub_action_item_height">52dp</dimen>
+  <dimen name="project_hub_group_dialog_height">420dp</dimen>
+  <dimen name="project_hub_grid_project_min_height">196dp</dimen>
+  <dimen name="project_hub_grid_group_min_height">176dp</dimen>
 </resources>

@@ -23,7 +23,11 @@ import com.itsaky.androidide.projecthub.model.GroupIcon
 import com.itsaky.androidide.projecthub.model.HubProject
 import com.itsaky.androidide.projecthub.model.ProjectGroup
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
+import com.itsaky.androidide.projecthub.model.ProjectHubDisplaySettings
+import com.itsaky.androidide.projecthub.model.ProjectHubFilter
+import com.itsaky.androidide.projecthub.model.ProjectHubViewMode
 import com.itsaky.androidide.projecthub.model.ProjectStatus
+import com.itsaky.androidide.projecthub.model.effectiveDisplaySettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,6 +157,76 @@ class ProjectHubViewModel(
     }
   }
 
+  fun updateGroup(
+    groupId: String,
+    name: String,
+    description: String,
+    color: GroupColor,
+    icon: GroupIcon,
+    onComplete: (Result<ProjectGroup>) -> Unit = {}
+  ) {
+    viewModelScope.launch {
+      initialized.await()
+      val result = runCatching {
+        mutationMutex.withLock {
+          val catalog = currentCatalog()
+          val normalizedName = name.trim()
+          require(normalizedName.isNotEmpty()) { "Group name cannot be empty" }
+          require(catalog.groups.none {
+            it.id != groupId && it.name.equals(normalizedName, ignoreCase = true)
+          }) { "A group with this name already exists" }
+
+          val current = requireNotNull(catalog.groups.firstOrNull { it.id == groupId })
+          val updated = current.copy(
+            name = normalizedName,
+            description = description.trim(),
+            color = color,
+            icon = icon
+          )
+          persist(catalog.copy(groups = catalog.groups.map {
+            if (it.id == groupId) updated else it
+          }))
+          updated
+        }
+      }.onFailure { log.error("Unable to update a project group", it) }
+      onComplete(result)
+    }
+  }
+
+  fun deleteGroup(groupId: String) {
+    mutateCatalog("Unable to delete project group") { catalog ->
+      catalog.copy(
+        groups = catalog.groups.filterNot { it.id == groupId },
+        projects = catalog.projects.map { project ->
+          if (project.groupId == groupId) project.copy(groupId = null) else project
+        }
+      )
+    }
+  }
+
+  fun deleteProject(projectId: String) {
+    mutateCatalog("Unable to remove project from catalog") { catalog ->
+      catalog.copy(projects = catalog.projects.filterNot { it.id == projectId })
+    }
+  }
+
+  fun updateFilter(filter: ProjectHubFilter) {
+    updateDisplaySettings { it.copy(filter = filter) }
+  }
+
+  fun updateViewMode(viewMode: ProjectHubViewMode) {
+    updateDisplaySettings { it.copy(viewMode = viewMode) }
+  }
+
+  fun updateGridColumns(columns: Int) {
+    updateDisplaySettings {
+      it.copy(gridColumns = columns.coerceIn(
+        ProjectHubDisplaySettings.MIN_GRID_COLUMNS,
+        ProjectHubDisplaySettings.MAX_GRID_COLUMNS
+      ))
+    }
+  }
+
   fun updateStatus(projectId: String, status: ProjectStatus) {
     mutateCatalog("Unable to update project status") { catalog ->
       catalog.copy(projects = catalog.projects.map { project ->
@@ -189,6 +263,14 @@ class ProjectHubViewModel(
     }
   }
 
+  private fun updateDisplaySettings(
+    mutation: (ProjectHubDisplaySettings) -> ProjectHubDisplaySettings
+  ) {
+    mutateCatalog("Unable to update project hub display settings") { catalog ->
+      catalog.copy(displaySettings = mutation(catalog.effectiveDisplaySettings))
+    }
+  }
+
   private suspend fun persist(catalog: ProjectHubCatalog) {
     repository.save(catalog)
     _state.value = ProjectHubUiState(catalog = catalog, isLoading = false)
@@ -198,9 +280,20 @@ class ProjectHubViewModel(
 
   private fun sanitize(catalog: ProjectHubCatalog): ProjectHubCatalog {
     val groupIds = catalog.groups.mapTo(mutableSetOf(), ProjectGroup::id)
-    return catalog.copy(projects = catalog.projects.map { project ->
-      if (project.groupId == null || project.groupId in groupIds) project else project.copy(groupId = null)
-    })
+    val settings = catalog.effectiveDisplaySettings
+    return catalog.copy(
+      projects = catalog.projects.map { project ->
+        if (project.groupId == null || project.groupId in groupIds) {
+          project
+        } else {
+          project.copy(groupId = null)
+        }
+      },
+      displaySettings = settings.copy(gridColumns = settings.gridColumns.coerceIn(
+        ProjectHubDisplaySettings.MIN_GRID_COLUMNS,
+        ProjectHubDisplaySettings.MAX_GRID_COLUMNS
+      ))
+    )
   }
 
   companion object {

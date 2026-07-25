@@ -11,8 +11,24 @@ package com.itsaky.androidide.projecthub.model
 
 data class ProjectHubCatalog(
   val groups: List<ProjectGroup> = emptyList(),
-  val projects: List<HubProject> = emptyList()
+  val projects: List<HubProject> = emptyList(),
+  val displaySettings: ProjectHubDisplaySettings? = null
 )
+
+data class ProjectHubDisplaySettings(
+  val filter: ProjectHubFilter = ProjectHubFilter.ALL,
+  val viewMode: ProjectHubViewMode = ProjectHubViewMode.LIST,
+  val gridColumns: Int = DEFAULT_GRID_COLUMNS
+) {
+  companion object {
+    const val DEFAULT_GRID_COLUMNS = 2
+    const val MIN_GRID_COLUMNS = 2
+    const val MAX_GRID_COLUMNS = 3
+  }
+}
+
+val ProjectHubCatalog.effectiveDisplaySettings: ProjectHubDisplaySettings
+  get() = displaySettings ?: ProjectHubDisplaySettings()
 
 data class ProjectGroup(
   val id: String,
@@ -30,8 +46,20 @@ data class HubProject(
   val language: String,
   val lastModified: Long,
   val status: ProjectStatus = ProjectStatus.ACTIVE,
-  val groupId: String? = null
+  val groupId: String? = null,
+  val iconPath: String? = null
 )
+
+enum class ProjectHubFilter {
+  ALL,
+  GROUPS,
+  PROJECTS
+}
+
+enum class ProjectHubViewMode {
+  LIST,
+  GRID
+}
 
 enum class GroupColor {
   BLUE,

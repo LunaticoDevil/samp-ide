@@ -31,14 +31,19 @@ internal object ProjectMetadataDetector {
     require(root.isDirectory) { "Project directory does not exist" }
 
     var lastModified = root.lastModified()
+    var iconPath: String? = null
+    val manifestIcon = detectManifestIcon(root)
     val languageCounts = mutableMapOf<String, Int>()
 
     root.walkTopDown()
       .onEnter { it == root || it.name !in ignoredDirectories }
-      .take(MAX_INSPECTED_FILES)
       .filter(File::isFile)
+      .take(MAX_INSPECTED_FILES)
       .forEach { file ->
         lastModified = maxOf(lastModified, file.lastModified())
+        if (iconPath == null && isLauncherImage(file, manifestIcon)) {
+          iconPath = canonicalPath(file)
+        }
         languageFor(file.extension)?.let { language ->
           languageCounts[language] = languageCounts.getOrDefault(language, 0) + 1
         }
@@ -52,7 +57,8 @@ internal object ProjectMetadataDetector {
       language = languageCounts.maxByOrNull { it.value }?.key ?: LANGUAGE_UNKNOWN,
       lastModified = lastModified,
       status = existing?.status ?: ProjectStatus.ACTIVE,
-      groupId = groupId
+      groupId = groupId,
+      iconPath = iconPath
     )
   }
 
@@ -103,6 +109,38 @@ internal object ProjectMetadataDetector {
     else -> null
   }
 
+  private fun detectManifestIcon(root: File): Pair<String, String>? {
+    val manifest = File(root, "app/src/main/AndroidManifest.xml")
+      .takeIf(File::isFile)
+      ?: File(root, "src/main/AndroidManifest.xml").takeIf(File::isFile)
+      ?: return null
+    return runCatching {
+      val match = Regex("""android:icon\s*=\s*[\"']@(mipmap|drawable)/([^\"']+)[\"']""")
+        .find(manifest.readText())
+        ?: return@runCatching null
+      match.groupValues[1] to match.groupValues[2]
+    }.getOrNull()
+  }
+
+  private fun isLauncherImage(file: File, manifestIcon: Pair<String, String>?): Boolean {
+    if (file.extension.lowercase() !in setOf("png", "webp", "jpg", "jpeg")) {
+      return false
+    }
+    val resourceDirectory = file.parentFile?.name.orEmpty()
+    if (manifestIcon != null) {
+      return resourceDirectory.startsWith(manifestIcon.first) &&
+        file.nameWithoutExtension == manifestIcon.second
+    }
+    val isLauncherName = file.nameWithoutExtension in setOf(
+      "ic_launcher",
+      "ic_launcher_round",
+      "app_icon"
+    )
+    val isResourceImage = resourceDirectory.startsWith("mipmap") ||
+      resourceDirectory.startsWith("drawable")
+    return isLauncherName && isResourceImage
+  }
+
   private fun canonicalPath(root: File): String = runCatching {
     root.canonicalPath
   }.getOrElse {
@@ -110,6 +148,6 @@ internal object ProjectMetadataDetector {
   }
 
   private const val MAX_INSPECTED_FILES = 2_000
-  private const val LANGUAGE_UNKNOWN = "Unknown"
-  private const val VERSION_UNKNOWN = "Unknown"
+  private const val LANGUAGE_UNKNOWN = "Não identificada"
+  private const val VERSION_UNKNOWN = "Não informada"
 }

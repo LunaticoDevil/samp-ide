@@ -52,7 +52,7 @@
       app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintStart_toEndOf="@id/group_icon"
       app:layout_constraintTop_toTopOf="@id/group_icon"
-      tools:text="Server projects" />
+      tools:text="Projetos do servidor" />
 
     <TextView
       android:id="@+id/group_description"
@@ -65,7 +65,7 @@
       app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintStart_toStartOf="@id/group_name"
       app:layout_constraintTop_toBottomOf="@id/group_name"
-      tools:text="Projects deployed on the main server" />
+      tools:text="Projetos publicados no servidor principal" />
 
     <TextView
       android:id="@+id/group_project_count"

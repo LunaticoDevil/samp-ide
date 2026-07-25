@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:layout_margin="@dimen/content_padding_half"
+  android:clickable="true"
+  android:focusable="true"
+  android:foreground="?attr/selectableItemBackground"
+  app:cardElevation="@dimen/project_hub_card_elevation"
+  app:strokeColor="?attr/colorOutlineVariant"
+  app:strokeWidth="@dimen/project_hub_card_stroke">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:minHeight="@dimen/project_hub_grid_project_min_height"
+    android:orientation="vertical"
+    android:padding="@dimen/content_padding_double">
+
+    <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content">
+
+      <ImageView
+        android:id="@+id/project_icon"
+        android:layout_width="@dimen/project_hub_project_icon_size"
+        android:layout_height="@dimen/project_hub_project_icon_size"
+        android:layout_gravity="center"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_android" />
+
+      <View
+        android:id="@+id/project_status"
+        android:layout_width="@dimen/project_hub_status_size"
+        android:layout_height="@dimen/project_hub_status_size"
+        android:layout_gravity="top|end"
+        android:background="@drawable/bg_project_hub_status"
+        android:contentDescription="@string/project_hub_status_active" />
+    </FrameLayout>
+
+    <TextView
+      android:id="@+id/project_name"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+      android:textStyle="bold"
+      tools:text="Meu aplicativo" />
+
+    <TextView
+      android:id="@+id/project_metadata"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+      tools:text="Versão 1.0 · Kotlin" />
+
+    <TextView
+      android:id="@+id/project_modified"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+      tools:text="Modificado em 25 jul. 2026" />
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
