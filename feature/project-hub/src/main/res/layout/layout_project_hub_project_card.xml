@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:layout_margin="@dimen/content_padding"
+  android:clickable="true"
+  android:focusable="true"
+  android:foreground="?attr/selectableItemBackground"
+  app:cardElevation="@dimen/project_hub_card_elevation"
+  app:strokeColor="?attr/colorOutlineVariant"
+  app:strokeWidth="@dimen/project_hub_card_stroke">
+
+  <androidx.constraintlayout.widget.ConstraintLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/project_hub_project_card_min_height"
+    android:padding="@dimen/content_padding_double">
+
+    <ImageView
+      android:id="@+id/project_icon"
+      android:layout_width="@dimen/project_hub_project_icon_size"
+      android:layout_height="@dimen/project_hub_project_icon_size"
+      android:contentDescription="@null"
+      android:src="@drawable/ic_android"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintStart_toStartOf="parent"
+      app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+      android:id="@+id/project_status"
+      android:layout_width="@dimen/project_hub_status_size"
+      android:layout_height="@dimen/project_hub_status_size"
+      android:background="@drawable/bg_project_hub_status"
+      android:contentDescription="@string/project_hub_status_active"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+      android:id="@+id/project_name"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:layout_marginEnd="@dimen/content_padding"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+      android:textStyle="bold"
+      app:layout_constraintEnd_toStartOf="@id/project_status"
+      app:layout_constraintStart_toEndOf="@id/project_icon"
+      app:layout_constraintTop_toTopOf="@id/project_icon"
+      tools:text="My application" />
+
+    <TextView
+      android:id="@+id/project_metadata"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+      app:layout_constraintEnd_toEndOf="@id/project_name"
+      app:layout_constraintStart_toStartOf="@id/project_name"
+      app:layout_constraintTop_toBottomOf="@id/project_name"
+      tools:text="Version 1.0 · Kotlin" />
+
+    <TextView
+      android:id="@+id/project_modified"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+      app:layout_constraintEnd_toEndOf="@id/project_name"
+      app:layout_constraintStart_toStartOf="@id/project_name"
+      app:layout_constraintTop_toBottomOf="@id/project_metadata"
+      tools:text="Modified Jul 25, 2026" />
+
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -32,6 +32,8 @@ import com.itsaky.androidide.activities.editor.EditorActivityKt
 import com.itsaky.androidide.app.EdgeToEdgeIDEActivity
 import com.itsaky.androidide.databinding.ActivityMainBinding
 import com.itsaky.androidide.preferences.internal.GeneralPreferences
+import com.itsaky.androidide.projecthub.ProjectHubViewModel
+import com.itsaky.androidide.projecthub.ProjectHubViewModelFactory
 import com.itsaky.androidide.projects.IProjectManager
 import com.itsaky.androidide.resources.R.string
 import com.itsaky.androidide.templates.ITemplateProvider
@@ -41,11 +43,15 @@ import com.itsaky.androidide.viewmodel.MainViewModel
 import com.itsaky.androidide.viewmodel.MainViewModel.Companion.SCREEN_MAIN
 import com.itsaky.androidide.viewmodel.MainViewModel.Companion.SCREEN_TEMPLATE_DETAILS
 import com.itsaky.androidide.viewmodel.MainViewModel.Companion.SCREEN_TEMPLATE_LIST
+import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY
 import java.io.File
 
 class MainActivity : EdgeToEdgeIDEActivity() {
 
   private val viewModel by viewModels<MainViewModel>()
+  private val projectHubViewModel by viewModels<ProjectHubViewModel> {
+    ProjectHubViewModelFactory(this)
+  }
   private var _binding: ActivityMainBinding? = null
 
   private val onBackPressedCallback = object : OnBackPressedCallback(true) {
@@ -75,6 +81,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    setupTopActions()
+    importLastKnownProject()
     openLastProject()
 
     viewModel.currentScreen.observe(this) { screen ->
@@ -151,8 +159,34 @@ class MainActivity : EdgeToEdgeIDEActivity() {
     return binding.root
   }
 
+  private fun setupTopActions() {
+    binding.openPreferences.setOnClickListener {
+      startActivity(Intent(this, PreferencesActivity::class.java))
+    }
+    binding.openTerminal.setOnClickListener {
+      startActivity(Intent(this, TerminalActivity::class.java))
+    }
+    binding.openTerminal.setOnLongClickListener {
+      val intent = Intent(this, TerminalActivity::class.java).apply {
+        putExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, true)
+      }
+      startActivity(intent)
+      true
+    }
+    // Kept visible as the future entry point for the integrated AI chat.
+    binding.openChat.isEnabled = false
+  }
+
   private fun openLastProject() {
     binding.root.post { tryOpenLastProject() }
+  }
+
+  private fun importLastKnownProject() {
+    val path = GeneralPreferences.lastOpenedProject
+    if (path.isNullOrBlank() || path == GeneralPreferences.NO_OPENED_PROJECT) {
+      return
+    }
+    File(path).takeIf(File::isDirectory)?.let(projectHubViewModel::importKnownProject)
   }
 
   private fun tryOpenLastProject() {

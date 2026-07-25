@@ -28,6 +28,8 @@ import com.itsaky.androidide.R.string
 import com.itsaky.androidide.activities.MainActivity
 import com.itsaky.androidide.adapters.TemplateWidgetsListAdapter
 import com.itsaky.androidide.databinding.FragmentTemplateDetailsBinding
+import com.itsaky.androidide.projecthub.ProjectHubViewModel
+import com.itsaky.androidide.projecthub.ProjectHubViewModelFactory
 import com.itsaky.androidide.tasks.executeAsyncProvideError
 import com.itsaky.androidide.templates.ProjectTemplateRecipeResult
 import com.itsaky.androidide.templates.StringParameter
@@ -50,6 +52,10 @@ class TemplateDetailsFragment :
 
   private val viewModel by viewModels<MainViewModel>(
     ownerProducer = { requireActivity() })
+  private val projectHubViewModel by viewModels<ProjectHubViewModel>(
+    ownerProducer = { requireActivity() },
+    factoryProducer = { ProjectHubViewModelFactory(requireContext()) }
+  )
 
   companion object {
 
@@ -116,8 +122,14 @@ class TemplateDetailsFragment :
         flashSuccess(string.project_created_successfully)
 
         viewModel.postTransition(viewLifecycleOwner) {
-          // open the project
-          (requireActivity() as MainActivity).openProject(result.data.projectDir)
+          val projectDir = result.data.projectDir
+          val destinationGroupId = projectHubViewModel.pendingGroupId
+          projectHubViewModel.pendingGroupId = null
+          projectHubViewModel.registerProject(
+            projectDir,
+            destinationGroupId
+          )
+          (requireActivity() as MainActivity).openProject(projectDir)
         }
       }
     }

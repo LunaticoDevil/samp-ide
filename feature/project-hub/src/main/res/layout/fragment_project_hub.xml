@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <androidx.recyclerview.widget.RecyclerView
+    android:id="@+id/project_hub_list"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:paddingStart="@dimen/content_padding"
+    android:paddingTop="@dimen/content_padding"
+    android:paddingEnd="@dimen/content_padding"
+    android:paddingBottom="@dimen/project_hub_list_bottom_padding"
+    tools:listitem="@layout/layout_project_hub_project_card" />
+
+  <LinearLayout
+    android:id="@+id/project_hub_empty"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="@dimen/content_padding_triple">
+
+    <ImageView
+      android:layout_width="@dimen/project_hub_empty_icon_size"
+      android:layout_height="@dimen/project_hub_empty_icon_size"
+      android:contentDescription="@null"
+      android:src="@drawable/ic_folder"
+      app:tint="?attr/colorOnSurfaceVariant" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_double"
+      android:gravity="center"
+      android:text="@string/project_hub_empty_title"
+      android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+      android:textStyle="bold" />
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding"
+      android:gravity="center"
+      android:text="@string/project_hub_empty_message"
+      android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+  </LinearLayout>
+
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/project_hub_actions"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|end"
+    android:layout_margin="@dimen/content_padding_double"
+    android:contentDescription="@string/project_hub_actions"
+    app:srcCompat="@drawable/ic_add" />
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

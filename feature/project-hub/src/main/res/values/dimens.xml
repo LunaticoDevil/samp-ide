@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <dimen name="project_hub_list_bottom_padding">88dp</dimen>
+  <dimen name="project_hub_empty_icon_size">56dp</dimen>
+  <dimen name="project_hub_card_elevation">2dp</dimen>
+  <dimen name="project_hub_card_stroke">1dp</dimen>
+  <dimen name="project_hub_group_card_min_height">116dp</dimen>
+  <dimen name="project_hub_group_color_width">5dp</dimen>
+  <dimen name="project_hub_group_icon_size">44dp</dimen>
+  <dimen name="project_hub_project_card_min_height">128dp</dimen>
+  <dimen name="project_hub_project_icon_size">48dp</dimen>
+  <dimen name="project_hub_status_size">12dp</dimen>
+</resources>

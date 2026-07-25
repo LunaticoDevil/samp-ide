@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="project_hub_actions">Project actions</string>
+  <string name="project_hub_chat">AI chat</string>
+  <string name="project_hub_title">Projects and groups</string>
+  <string name="project_hub_empty_title">Your projects will appear here</string>
+  <string name="project_hub_empty_message">Create, open, or clone a project to keep it available on this screen.</string>
+  <string name="project_hub_create_group">Create group</string>
+  <string name="project_hub_select_destination">Choose a group</string>
+  <string name="project_hub_independent_project">Independent project</string>
+  <string name="project_hub_group_name">Group name</string>
+  <string name="project_hub_group_name_required">Enter a group name.</string>
+  <string name="project_hub_group_name_duplicate">A group with this name already exists.</string>
+  <string name="project_hub_group_description">Description</string>
+  <string name="project_hub_group_color">Color</string>
+  <string name="project_hub_group_icon">Icon</string>
+  <string name="project_hub_group_projects_empty">This group has no projects yet.</string>
+  <string name="project_hub_move_project">Move project here</string>
+  <string name="project_hub_no_projects_to_move">There are no other projects to move.</string>
+  <string name="project_hub_close">Close</string>
+  <string name="project_hub_change_status">Change status</string>
+  <string name="project_hub_select_status">Project status</string>
+  <string name="project_hub_metadata">Version %1$s · %2$s</string>
+  <string name="project_hub_last_modified">Modified %1$s</string>
+  <string name="project_hub_persist_failed">The project could not be saved in the project center.</string>
+  <string name="project_hub_group_failed">The group could not be created.</string>
+  <string name="project_hub_color_blue">Blue</string>
+  <string name="project_hub_color_green">Green</string>
+  <string name="project_hub_color_orange">Orange</string>
+  <string name="project_hub_color_purple">Purple</string>
+  <string name="project_hub_icon_folder">Folder</string>
+  <string name="project_hub_icon_code">Code</string>
+  <string name="project_hub_icon_server">Server</string>
+  <string name="project_hub_icon_star">Star</string>
+  <string name="project_hub_status_active">Active</string>
+  <string name="project_hub_status_attention">Needs attention</string>
+  <string name="project_hub_status_paused">Paused</string>
+  <string name="project_hub_status_error">Error</string>
+  <string name="project_hub_project_status_description">Status: %1$s</string>
+
+  <plurals name="project_hub_group_project_count">
+    <item quantity="one">%d project</item>
+    <item quantity="other">%d projects</item>
+  </plurals>
+</resources>

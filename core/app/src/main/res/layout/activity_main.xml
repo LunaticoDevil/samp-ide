@@ -20,11 +20,52 @@
     android:fitsSystemWindows="true">
 
       <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:title="@string/app_name"
         app:titleTextAppearance="@style/TextAppearance.AndroidIDE.TitleLarge.Bold"
-        app:titleCentered="true" />
+        app:titleCentered="false">
+
+        <LinearLayout
+          android:layout_width="wrap_content"
+          android:layout_height="match_parent"
+          android:layout_gravity="end"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/open_preferences"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/msg_preferences"
+            android:tooltipText="@string/msg_preferences"
+            app:icon="@drawable/ic_settings"
+            app:iconTint="?attr/colorOnSurface" />
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/open_terminal"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/title_terminal"
+            android:tooltipText="@string/title_terminal"
+            app:icon="@drawable/ic_terminal"
+            app:iconTint="?attr/colorOnSurface" />
+
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/open_chat"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/project_hub_chat"
+            android:enabled="false"
+            android:tooltipText="@string/project_hub_chat"
+            app:icon="@drawable/ic_project_hub_chat"
+            app:iconTint="?attr/colorOnSurface" />
+        </LinearLayout>
+      </com.google.android.material.appbar.MaterialToolbar>
 
   </com.google.android.material.appbar.AppBarLayout>
 

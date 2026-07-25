@@ -1,24 +1,27 @@
 package com.itsaky.androidide.fragments
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
+import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.itsaky.androidide.activities.MainActivity
-import com.itsaky.androidide.activities.PreferencesActivity
-import com.itsaky.androidide.activities.TerminalActivity
-import com.itsaky.androidide.adapters.MainActionsListAdapter
-import com.itsaky.androidide.app.BaseApplication
 import com.itsaky.androidide.app.BaseIDEActivity
 import com.itsaky.androidide.common.databinding.LayoutDialogProgressBinding
-import com.itsaky.androidide.databinding.FragmentMainBinding
-import com.itsaky.androidide.models.MainScreenAction
 import com.itsaky.androidide.preferences.databinding.LayoutDialogTextInputBinding
+import com.itsaky.androidide.projecthub.ProjectHubViewModel
+import com.itsaky.androidide.projecthub.ProjectHubViewModelFactory
+import com.itsaky.androidide.projecthub.databinding.FragmentProjectHubBinding
+import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
+import com.itsaky.androidide.projecthub.ui.ProjectHubAdapter
+import com.itsaky.androidide.projecthub.ui.ProjectHubDialogs
 import com.itsaky.androidide.resources.R.string
 import com.itsaky.androidide.tasks.runOnUiThread
 import com.itsaky.androidide.utils.DialogUtils
@@ -26,7 +29,6 @@ import com.itsaky.androidide.utils.Environment
 import com.itsaky.androidide.utils.flashError
 import com.itsaky.androidide.utils.flashSuccess
 import com.itsaky.androidide.viewmodel.MainViewModel
-import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,98 +37,139 @@ import org.eclipse.jgit.lib.ProgressMonitor
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.util.concurrent.CancellationException
+import com.itsaky.androidide.projecthub.R as ProjectHubR
 
 class MainFragment : BaseFragment() {
 
-  private val viewModel by viewModels<MainViewModel>(
-    ownerProducer = { requireActivity() })
-  private var binding: FragmentMainBinding? = null
+  private val mainViewModel by viewModels<MainViewModel>(ownerProducer = { requireActivity() })
+  private val projectHubViewModel by viewModels<ProjectHubViewModel>(
+    ownerProducer = { requireActivity() },
+    factoryProducer = { ProjectHubViewModelFactory(requireContext()) }
+  )
 
-  companion object {
+  private var _binding: FragmentProjectHubBinding? = null
+  private val binding: FragmentProjectHubBinding
+    get() = checkNotNull(_binding)
 
-    private val log = LoggerFactory.getLogger(MainFragment::class.java)
-  }
+  private lateinit var adapter: ProjectHubAdapter
+  private var catalog = ProjectHubCatalog()
 
-  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
+  override fun onCreateView(
+    inflater: LayoutInflater,
+    container: ViewGroup?,
     savedInstanceState: Bundle?
   ): View {
-    binding = FragmentMainBinding.inflate(inflater, container, false)
-    return binding!!.root
+    _binding = FragmentProjectHubBinding.inflate(inflater, container, false)
+    return binding.root
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
 
-    val actions = MainScreenAction.all().also { actions ->
-      val onClick = { action: MainScreenAction, _: View ->
-        when (action.id) {
-          MainScreenAction.ACTION_CREATE_PROJECT -> showCreateProject()
-          MainScreenAction.ACTION_OPEN_PROJECT -> pickDirectory()
-          MainScreenAction.ACTION_CLONE_REPO -> cloneGitRepo()
-          MainScreenAction.ACTION_OPEN_TERMINAL -> startActivity(
-            Intent(requireActivity(), TerminalActivity::class.java))
-
-          MainScreenAction.ACTION_PREFERENCES -> gotoPreferences()
-          MainScreenAction.ACTION_DONATE -> BaseApplication.getBaseInstance().openDonationsPage()
-          MainScreenAction.ACTION_DOCS -> BaseApplication.getBaseInstance().openDocs()
-        }
+    adapter = ProjectHubAdapter(
+      onProjectClick = ::openPersistedProject,
+      onProjectLongClick = { project, anchor -> dialogs().showProjectOptions(project, anchor) },
+      onGroupClick = { group ->
+        dialogs().showGroup(group, catalog, ::openPersistedProject)
       }
+    )
 
-      actions.forEach { action ->
-        action.onClick = onClick
+    binding.projectHubList.layoutManager = GridLayoutManager(
+      requireContext(),
+      if (resources.configuration.screenWidthDp >= 600) 2 else 1
+    )
+    binding.projectHubList.adapter = adapter
+    binding.projectHubActions.setOnClickListener(::showActionMenu)
 
-        if (action.id == MainScreenAction.ACTION_OPEN_TERMINAL) {
-          action.onLongClick = { _: MainScreenAction, _: View ->
-            val intent = Intent(requireActivity(), TerminalActivity::class.java).apply {
-              putExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, true)
-            }
-            startActivity(intent)
-            true
-          }
-        }
-      }
+    projectHubViewModel.state.observe(viewLifecycleOwner) { state ->
+      catalog = state.catalog
+      adapter.submitCatalog(catalog)
+      binding.projectHubActions.isEnabled = !state.isLoading
+      binding.projectHubEmpty.isVisible = !state.isLoading &&
+        catalog.groups.isEmpty() && catalog.projects.isEmpty()
+      binding.projectHubList.isVisible = catalog.groups.isNotEmpty() || catalog.projects.isNotEmpty()
     }
+  }
 
-    binding!!.actions.adapter = MainActionsListAdapter(actions)
+  override fun onResume() {
+    super.onResume()
+    if (projectHubViewModel.state.value?.isLoading == false) {
+      projectHubViewModel.refreshProjects()
+    }
   }
 
   override fun onDestroyView() {
+    binding.projectHubList.adapter = null
+    _binding = null
     super.onDestroyView()
-    binding = null
   }
 
-  private fun pickDirectory() {
-    pickDirectory(this::openProject)
+  private fun showActionMenu(anchor: View) {
+    PopupMenu(requireContext(), anchor).apply {
+      menu.add(0, ACTION_CREATE_PROJECT, 0, string.create_project)
+      menu.add(0, ACTION_OPEN_PROJECT, 1, string.msg_open_existing_project)
+      menu.add(0, ACTION_CLONE_REPOSITORY, 2, string.git_clone_repo)
+      menu.add(0, ACTION_CREATE_GROUP, 3, ProjectHubR.string.project_hub_create_group)
+      setOnMenuItemClickListener { item ->
+        when (item.itemId) {
+          ACTION_CREATE_PROJECT -> selectDestination { groupId ->
+            projectHubViewModel.pendingGroupId = groupId
+            showCreateProject()
+          }
+          ACTION_OPEN_PROJECT -> selectDestination(::pickProjectDirectory)
+          ACTION_CLONE_REPOSITORY -> selectDestination(::cloneGitRepo)
+          ACTION_CREATE_GROUP -> dialogs().showCreateGroup(catalog)
+        }
+        true
+      }
+      show()
+    }
+  }
+
+  private fun selectDestination(action: (String?) -> Unit) {
+    dialogs().showDestinationPicker(catalog, action)
+  }
+
+  private fun pickProjectDirectory(groupId: String?) {
+    pickDirectory { root ->
+      projectHubViewModel.registerProject(root, groupId)
+      (requireActivity() as MainActivity).openProject(root)
+    }
   }
 
   private fun showCreateProject() {
-    viewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST)
+    mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST)
   }
 
-  fun openProject(root: File) {
+  private fun openPersistedProject(project: HubProject) {
+    val root = File(project.path)
+    if (!root.isDirectory) {
+      flashError(string.msg_opened_project_does_not_exist)
+      return
+    }
     (requireActivity() as MainActivity).openProject(root)
   }
 
-  private fun cloneGitRepo() {
+  private fun cloneGitRepo(groupId: String?) {
     val builder = DialogUtils.newMaterialDialogBuilder(requireContext())
-    val binding = LayoutDialogTextInputBinding.inflate(layoutInflater)
-    binding.name.setHint(string.git_clone_repo_url)
+    val inputBinding = LayoutDialogTextInputBinding.inflate(layoutInflater)
+    inputBinding.name.setHint(string.git_clone_repo_url)
 
-    builder.setView(binding.root)
+    builder.setView(inputBinding.root)
     builder.setTitle(string.git_clone_repo)
     builder.setCancelable(true)
     builder.setPositiveButton(string.git_clone) { dialog, _ ->
       dialog.dismiss()
-      val url = binding.name.editText?.text?.toString()
-      doClone(url)
+      val url = inputBinding.name.editText?.text?.toString()
+      doClone(url, groupId)
     }
     builder.setNegativeButton(android.R.string.cancel, null)
     builder.show()
   }
 
-  private fun doClone(repo: String?) {
+  private fun doClone(repo: String?, destinationGroupId: String?) {
     if (repo.isNullOrBlank()) {
-      log.warn("Unable to clone repo. Invalid repo URL : {}'", repo)
+      log.warn("Unable to clone repo. Invalid repo URL")
       return
     }
 
@@ -136,37 +179,33 @@ class MainFragment : BaseFragment() {
     }
 
     val builder = DialogUtils.newMaterialDialogBuilder(requireContext())
-    val binding = LayoutDialogProgressBinding.inflate(layoutInflater)
-
-    binding.message.visibility = View.VISIBLE
+    val progressBinding = LayoutDialogProgressBinding.inflate(layoutInflater)
+    progressBinding.message.visibility = View.VISIBLE
 
     builder.setTitle(string.git_clone_in_progress)
     builder.setMessage(url)
-    builder.setView(binding.root)
+    builder.setView(progressBinding.root)
     builder.setCancelable(false)
 
     val repoName = url.substringAfterLast('/').substringBeforeLast(".git")
     val targetDir = File(Environment.PROJECTS_DIR, repoName)
-
-    val progress = GitCloneProgressMonitor(binding.progress, binding.message)
-    val coroutineScope = (activity as? BaseIDEActivity?)?.activityScope ?: viewLifecycleScope
-
-    var getDialog: Function0<AlertDialog?>? = null
+    val progress = GitCloneProgressMonitor(progressBinding.progress, progressBinding.message)
+    val coroutineScope = (activity as? BaseIDEActivity)?.activityScope ?: viewLifecycleScope
+    var getDialog: (() -> AlertDialog?)? = null
 
     val cloneJob = coroutineScope.launch(Dispatchers.IO) {
-
       val git = try {
         Git.cloneRepository()
           .setURI(url)
           .setDirectory(targetDir)
           .setProgressMonitor(progress)
           .call()
-      } catch (err: Throwable) {
+      } catch (error: Throwable) {
         if (!progress.isCancelled) {
-          err.printStackTrace()
+          log.error("Unable to clone Git repository", error)
           withContext(Dispatchers.Main) {
-            getDialog?.invoke()?.also { if (it.isShowing) it.dismiss() }
-            showCloneError(err)
+            getDialog?.invoke()?.takeIf(AlertDialog::isShowing)?.dismiss()
+            showCloneError(error)
           }
         }
         null
@@ -175,11 +214,11 @@ class MainFragment : BaseFragment() {
       try {
         git?.close()
       } finally {
-        val success = git != null
         withContext(Dispatchers.Main) {
-          getDialog?.invoke()?.also { dialog ->
-            if (dialog.isShowing) dialog.dismiss()
-            if (success) flashSuccess(string.git_clone_success)
+          getDialog?.invoke()?.takeIf(AlertDialog::isShowing)?.dismiss()
+          if (git != null) {
+            projectHubViewModel.registerProject(targetDir, destinationGroupId)
+            flashSuccess(string.git_clone_success)
           }
         }
       }
@@ -201,22 +240,23 @@ class MainFragment : BaseFragment() {
       return
     }
 
-    val builder = DialogUtils.newMaterialDialogBuilder(requireContext())
-    builder.setTitle(string.git_clone_failed)
-    builder.setMessage(error.localizedMessage)
-    builder.setPositiveButton(android.R.string.ok, null)
-    builder.show()
+    DialogUtils.newMaterialDialogBuilder(requireContext())
+      .setTitle(string.git_clone_failed)
+      .setMessage(error.localizedMessage)
+      .setPositiveButton(android.R.string.ok, null)
+      .show()
   }
 
-  private fun gotoPreferences() {
-    startActivity(Intent(requireActivity(), PreferencesActivity::class.java))
+  private fun dialogs(): ProjectHubDialogs {
+    return ProjectHubDialogs(requireContext(), layoutInflater, projectHubViewModel)
   }
 
-  // TODO(itsaky) : Improve this implementation
-  class GitCloneProgressMonitor(val progress: LinearProgressIndicator,
-    val message: TextView
+  class GitCloneProgressMonitor(
+    private val progress: LinearProgressIndicator,
+    private val message: TextView
   ) : ProgressMonitor {
 
+    @Volatile
     private var cancelled = false
 
     fun cancel() {
@@ -235,14 +275,19 @@ class MainFragment : BaseFragment() {
       runOnUiThread { progress.progress = completed }
     }
 
-    override fun showDuration(enabled: Boolean) {
-      // no-op
-    }
+    override fun showDuration(enabled: Boolean) = Unit
 
-    override fun endTask() {}
+    override fun endTask() = Unit
 
-    override fun isCancelled(): Boolean {
-      return cancelled || Thread.currentThread().isInterrupted
-    }
+    override fun isCancelled(): Boolean = cancelled || Thread.currentThread().isInterrupted
+  }
+
+  private companion object {
+    const val ACTION_CREATE_PROJECT = 1
+    const val ACTION_OPEN_PROJECT = 2
+    const val ACTION_CLONE_REPOSITORY = 3
+    const val ACTION_CREATE_GROUP = 4
+
+    val log = LoggerFactory.getLogger(MainFragment::class.java)
   }
 }

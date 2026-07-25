@@ -1,0 +1,115 @@
+/*
+ * This file is part of AndroidIDE.
+ *
+ * AndroidIDE is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package com.itsaky.androidide.projecthub.data
+
+import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ProjectStatus
+import java.io.File
+import java.util.UUID
+
+internal object ProjectMetadataDetector {
+
+  private val versionNamePattern = Regex("""versionName\s*(?:=|\s)\s*[\"']([^\"']+)[\"']""")
+  private val projectVersionPattern = Regex(
+    """^\s*version\s*=\s*[\"']([^\"']+)[\"']""",
+    RegexOption.MULTILINE
+  )
+  private val ignoredDirectories = setOf(".git", ".gradle", ".idea", "build")
+
+  fun inspect(
+    root: File,
+    existing: HubProject? = null,
+    groupId: String? = existing?.groupId
+  ): HubProject {
+    require(root.isDirectory) { "Project directory does not exist" }
+
+    var lastModified = root.lastModified()
+    val languageCounts = mutableMapOf<String, Int>()
+
+    root.walkTopDown()
+      .onEnter { it == root || it.name !in ignoredDirectories }
+      .take(MAX_INSPECTED_FILES)
+      .filter(File::isFile)
+      .forEach { file ->
+        lastModified = maxOf(lastModified, file.lastModified())
+        languageFor(file.extension)?.let { language ->
+          languageCounts[language] = languageCounts.getOrDefault(language, 0) + 1
+        }
+      }
+
+    return HubProject(
+      id = existing?.id ?: UUID.randomUUID().toString(),
+      path = canonicalPath(root),
+      name = root.name.ifBlank { root.absolutePath },
+      version = detectVersion(root),
+      language = languageCounts.maxByOrNull { it.value }?.key ?: LANGUAGE_UNKNOWN,
+      lastModified = lastModified,
+      status = existing?.status ?: ProjectStatus.ACTIVE,
+      groupId = groupId
+    )
+  }
+
+  private fun detectVersion(root: File): String {
+    val candidates = sequenceOf(
+      File(root, "app/build.gradle.kts"),
+      File(root, "app/build.gradle"),
+      File(root, "build.gradle.kts"),
+      File(root, "build.gradle")
+    )
+
+    candidates.filter(File::isFile).forEachIndexed { index, file ->
+      runCatching {
+        val content = file.readText()
+        versionNamePattern.find(content)?.groupValues?.getOrNull(1)
+          ?: if (index >= 2) {
+            projectVersionPattern.find(content)?.groupValues?.getOrNull(1)
+          } else {
+            null
+          }
+      }.getOrNull()?.takeIf(String::isNotBlank)?.let { return it }
+    }
+
+    val properties = File(root, "gradle.properties")
+    if (properties.isFile) {
+      runCatching {
+        properties.useLines { lines ->
+          lines.firstNotNullOfOrNull { line ->
+            val key = line.substringBefore('=', "").trim()
+            if (key == "version" || key == "versionName") {
+              line.substringAfter('=', "").trim().takeIf(String::isNotBlank)
+            } else {
+              null
+            }
+          }
+        }
+      }.getOrNull()?.let { return it }
+    }
+
+    return VERSION_UNKNOWN
+  }
+
+  private fun languageFor(extension: String): String? = when (extension.lowercase()) {
+    "kt", "kts" -> "Kotlin"
+    "java" -> "Java"
+    "pawn", "pwn", "inc" -> "Pawn"
+    "c", "cc", "cpp", "cxx", "h", "hpp" -> "C/C++"
+    else -> null
+  }
+
+  private fun canonicalPath(root: File): String = runCatching {
+    root.canonicalPath
+  }.getOrElse {
+    root.absolutePath
+  }
+
+  private const val MAX_INSPECTED_FILES = 2_000
+  private const val LANGUAGE_UNKNOWN = "Unknown"
+  private const val VERSION_UNKNOWN = "Unknown"
+}

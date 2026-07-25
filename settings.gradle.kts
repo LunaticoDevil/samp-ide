@@ -156,6 +156,7 @@ include(
   ":event:eventbus",
   ":event:eventbus-android",
   ":event:eventbus-events",
+  ":feature:project-hub",
   ":java:javac-services",
   ":java:lsp",
   ":logging:idestats",

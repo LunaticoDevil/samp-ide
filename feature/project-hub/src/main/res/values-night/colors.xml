@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="project_hub_blue">#9FC2FF</color>
+  <color name="project_hub_green">#88D5A2</color>
+  <color name="project_hub_orange">#FFB77C</color>
+  <color name="project_hub_purple">#D8B9EA</color>
+  <color name="project_hub_status_active">#81C784</color>
+  <color name="project_hub_status_attention">#FFCA28</color>
+  <color name="project_hub_status_paused">#BDBDBD</color>
+  <color name="project_hub_status_error">#FFB4AB</color>
+</resources>
