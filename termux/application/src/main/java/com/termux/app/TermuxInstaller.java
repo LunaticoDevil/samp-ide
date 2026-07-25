@@ -14,6 +14,7 @@ import android.os.Environment;
 import android.system.Os;
 import android.util.Pair;
 import android.view.WindowManager;
+import com.itsaky.androidide.utils.AptKeyring;
 import com.termux.R;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.errors.Error;
@@ -217,6 +218,11 @@ public final class TermuxInstaller {
 
                     // Recreate env file since termux prefix was wiped earlier
                     TermuxShellEnvironment.writeEnvironmentToFile(activity);
+
+                    // The APT signing key in the bootstrap expired on 2025-02-18, so 'pkg'
+                    // fails until it is replaced. Do it here, right after extraction, so the
+                    // manual setup path gets a working package manager too.
+                    AptKeyring.ensureUpToDate(activity);
 
                     activity.runOnUiThread(whenDone);
 

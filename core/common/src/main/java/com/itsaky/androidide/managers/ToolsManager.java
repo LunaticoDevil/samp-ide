@@ -24,6 +24,7 @@ import com.blankj.utilcode.util.ResourceUtils;
 import com.itsaky.androidide.app.BaseApplication;
 import com.itsaky.androidide.app.configuration.IDEBuildConfigProvider;
 import com.itsaky.androidide.app.configuration.IJdkDistributionProvider;
+import com.itsaky.androidide.utils.AptKeyring;
 import com.itsaky.androidide.utils.Environment;
 
 import org.jetbrains.annotations.Contract;
@@ -66,6 +67,9 @@ public class ToolsManager {
       extractAndroidJar();
       extractColorScheme(app);
       writeInitScript();
+
+      // the key shipped in the bootstrap has expired; without this, every 'pkg' command fails
+      AptKeyring.ensureUpToDate(app);
 
       deleteIdeenv();
     }).whenComplete((__, error) -> {
@@ -221,4 +225,4 @@ public class ToolsManager {
     return ResourceUtils.readAssets2String(getCommonAsset("androidide.init.gradle"));
   }
 
-}
+}

@@ -19,6 +19,7 @@ package com.itsaky.androidide.terminal
 
 import android.content.Context
 import com.itsaky.androidide.managers.ToolsManager
+import com.itsaky.androidide.utils.AptKeyring
 import com.itsaky.androidide.utils.Environment
 import com.termux.shared.file.FileUtils
 import com.termux.shared.shell.command.ExecutionCommand
@@ -58,6 +59,10 @@ class IdesetupSession private constructor(
 
     @JvmStatic
     fun createScript(context: Context) : File? {
+      // the script starts with 'pkg update', which fails on the expired key shipped in the
+      // bootstrap — make sure the refreshed one is in place first
+      AptKeyring.ensureUpToDate(context)
+
       val script = Environment.createTempFile()
 
       // write script contents

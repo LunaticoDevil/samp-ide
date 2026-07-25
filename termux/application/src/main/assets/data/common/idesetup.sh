@@ -310,11 +310,15 @@ fi
 # Update repositories and packages
 print_info "Update packages..."
 
-$pkgm update
+# 'set -eu' is on, and both of these routinely exit non-zero for partial or transient
+# failures. Letting that abort the setup leaves the user stuck on the onboarding screen
+# forever, since nothing gets installed. Failures that actually matter surface below, where
+# install_packages is still fatal.
+$pkgm update || print_warn "Could not refresh the package lists. Continuing anyway..."
 if [ "$assume_yes" == "true" ]; then
-  $pkgm upgrade -y
+  $pkgm upgrade -y || print_warn "Could not upgrade packages. Continuing anyway..."
 else
-  $pkgm upgrade
+  $pkgm upgrade || print_warn "Could not upgrade packages. Continuing anyway..."
 fi
 
 # Install required packages
