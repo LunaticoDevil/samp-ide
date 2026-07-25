@@ -1,7 +1,15 @@
-name: Build debug APK
+name: Build and test
 
+# O gate do workflow multi-agente: toda branch de tarefa (fase/**) e todo PR para
+# dev precisam disparar o CI. Antes daqui, so 'push em dev' disparava — ou seja, o
+# build so acontecia DEPOIS do merge, quando ja era tarde.
 on:
   push:
+    branches: [ "dev", "fase/**" ]
+    paths-ignore:
+      - '**.md'
+      - 'fastlane/**'
+  pull_request:
     branches: [ "dev" ]
     paths-ignore:
       - '**.md'
@@ -65,3 +73,100 @@ jobs:
           name: samp-ide-debug-apks
           path: core/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  # Restaurado do workflow original do upstream (removido quando o CI foi reduzido
+  # so ao APK). 'runTestsInCI' e definido em build-logic/plugins/AndroidIDEPlugin.kt
+  # e cobre os 22 modulos com src/test.
+  #
+  # continue-on-error: INFORMATIVO por enquanto. Este fork mudou sora-editor
+  # 0.23.4-SNAPSHOT -> 0.23.5, entao algum teste (suspeito: editor/impl) pode
+  # quebrar. Primeiro medimos; quando ficar verde, vira gate obrigatorio na
+  # branch protection do dev.
+  run_unit_tests:
+    name: Run unit tests
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.BUILD_JAVA_VERSION }}
+          distribution: ${{ env.BUILD_JAVA_DIST }}
+
+      - name: Change Gradle wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Restore cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Run unit tests
+        run: ./gradlew runTestsInCI --continue
+        env:
+          ANDROIDIDE_TEST: true
+
+      - name: Upload test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-unit-tests
+          path: '**/build/reports/tests/'
+          if-no-files-found: warn
+
+  # Lint INFORMATIVO: core/app/build.gradle.kts tem abortOnError = false e a base
+  # e de 2024 — virar gate duro sem baseline geraria enxurrada. Aqui so medimos o
+  # ruido; com o relatorio em maos decidimos baseline e se vira obrigatorio.
+  run_lint:
+    name: Lint (informativo)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.BUILD_JAVA_VERSION }}
+          distribution: ${{ env.BUILD_JAVA_DIST }}
+
+      - name: Change Gradle wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Restore cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Run lint
+        run: ./gradlew :core:app:lintDebug --continue
+
+      - name: Upload lint report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: |
+            core/app/build/reports/lint-results-*.html
+            core/app/build/reports/lint-results-*.xml
+          if-no-files-found: warn
