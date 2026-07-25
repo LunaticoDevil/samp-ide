@@ -187,7 +187,9 @@ class ProjectHubDialogs(
 
   private fun showStatusPicker(project: HubProject) {
     val statuses = ProjectStatus.entries
-    val labels = statuses.map { context.getString(it.labelResource()) }.toTypedArray()
+    val labels = Array<CharSequence>(statuses.size) { index ->
+      context.getString(statuses[index].labelResource())
+    }
     DialogUtils.newSingleChoiceDialog(
       context = context,
       title = context.getString(R.string.project_hub_select_status),
