@@ -17,7 +17,6 @@
 
 package com.itsaky.androidide.plugins.tasks
 
-import com.itsaky.androidide.build.config.VersionUtils
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
@@ -53,18 +52,10 @@ abstract class GenerateInitScriptTask : DefaultTask() {
         """
       initscript {
           repositories {
-              
-              // Always specify the snapshots repository first
-              maven {
-                  // Add snapshots repository for AndroidIDE CI builds
-                  url "${VersionUtils.SONATYPE_SNAPSHOTS_REPO}"
-              }
-              
-              maven {
-                  // Add public repository for AndroidIDE release builds
-                  url "${VersionUtils.SONATYPE_PUBLIC_REPO}"
-              }
-              
+              // Os repositorios do Sonatype (s01.oss.sonatype.org) que o upstream
+              // usava foram desativados em 2025 e so adicionavam latencia e falhas
+              // a cada build de projeto do usuario. O gradle-plugin e resolvido do
+              // Maven Central — ver Project.downloadVersion em ProjectConfig.kt.
               mavenCentral()
               google()
           }
