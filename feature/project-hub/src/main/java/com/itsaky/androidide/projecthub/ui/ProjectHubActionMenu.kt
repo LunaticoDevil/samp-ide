@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.PopupWindow
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -149,6 +150,7 @@ object ProjectHubActionMenu {
             selectedParent = this
             submenuPopup = showSubmenu(
               context,
+              anchor,
               binding.root,
               this,
               item.submenu
@@ -183,12 +185,19 @@ object ProjectHubActionMenu {
       submenuPopup?.dismiss()
       anchor.removeOnAttachStateChangeListener(attachListener)
     }
-    PopupWindowCompat.showAsDropDown(popup, anchor, 0, yOffset, Gravity.END)
+    if (anchor.isAttachedToWindow && anchor.windowToken != null) {
+      try {
+        PopupWindowCompat.showAsDropDown(popup, anchor, 0, yOffset, Gravity.END)
+      } catch (_: WindowManager.BadTokenException) {
+        popup.dismiss()
+      }
+    }
     return popup
   }
 
   private fun showSubmenu(
     context: Context,
+    windowAnchor: View,
     parentView: View,
     selectedView: View,
     items: List<ProjectHubActionItem>,
@@ -196,7 +205,7 @@ object ProjectHubActionMenu {
   ): PopupWindow {
     val inflater = LayoutInflater.from(context)
     val binding = LayoutProjectHubActionMenuBinding.inflate(inflater)
-    val frame = Rect().also(parentView.rootView::getWindowVisibleDisplayFrame)
+    val frame = Rect().also(windowAnchor.rootView::getWindowVisibleDisplayFrame)
     if (frame.width() <= 0 || frame.height() <= 0) {
       frame.set(
         0,
@@ -260,12 +269,18 @@ object ProjectHubActionMenu {
       gap = gap,
       raise = raise
     )
-    popup.showAtLocation(
-      parentView.rootView,
-      Gravity.TOP or Gravity.START,
-      placement.x,
-      placement.y
-    )
+    if (windowAnchor.isAttachedToWindow && windowAnchor.windowToken != null) {
+      try {
+        popup.showAtLocation(
+          windowAnchor,
+          Gravity.TOP or Gravity.START,
+          placement.x,
+          placement.y
+        )
+      } catch (_: WindowManager.BadTokenException) {
+        popup.dismiss()
+      }
+    }
     return popup
   }
 
