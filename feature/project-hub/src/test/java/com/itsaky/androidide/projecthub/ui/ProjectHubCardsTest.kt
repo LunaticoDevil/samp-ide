@@ -13,6 +13,8 @@ import com.google.common.truth.Truth.assertThat
 import com.itsaky.androidide.projecthub.model.GroupColor
 import com.itsaky.androidide.projecthub.model.GroupIcon
 import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ManagedItem
+import com.itsaky.androidide.projecthub.model.ManagedItemType
 import com.itsaky.androidide.projecthub.model.ProjectGroup
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
 import com.itsaky.androidide.projecthub.model.ProjectHubFilter
@@ -25,13 +27,18 @@ class ProjectHubCardsTest {
   private val independent = project("independent", "Independente", null)
   private val catalog = ProjectHubCatalog(
     groups = listOf(group),
-    projects = listOf(grouped, independent)
+    projects = listOf(grouped, independent),
+    managedItems = listOf(
+      managed("samp", "Servidor", ManagedItemType.SAMP, null),
+      managed("mysql", "Banco", ManagedItemType.MYSQL, null),
+      managed("grouped-openmp", "OpenMP", ManagedItemType.OPENMP, group.id)
+    )
   )
 
   @Test
   fun `all shows groups and independent projects`() {
     assertThat(catalog.cards(ProjectHubFilter.ALL).map(ProjectHubCard::stableId))
-      .containsExactly("group:group", "project:independent")
+      .containsExactly("group:group", "managed:mysql", "project:independent", "managed:samp")
       .inOrder()
   }
 
@@ -47,7 +54,35 @@ class ProjectHubCardsTest {
       .containsExactly("project:independent")
   }
 
+  @Test
+  fun `server and database filters show their distinct managed cards`() {
+    assertThat(catalog.cards(ProjectHubFilter.SERVERS).map(ProjectHubCard::stableId))
+      .containsExactly("managed:samp")
+    assertThat(catalog.cards(ProjectHubFilter.DATABASES).map(ProjectHubCard::stableId))
+      .containsExactly("managed:mysql")
+  }
+
+  @Test
+  fun `group count includes Android and managed cards`() {
+    val card = catalog.cards(ProjectHubFilter.GROUPS).single() as ProjectHubCard.Group
+
+    assertThat(card.itemCount).isEqualTo(2)
+  }
+
+  @Test
+  fun `managed types use distinct card visuals`() {
+    assertThat(ManagedItemType.entries.map { it.iconResource() }.toSet()).hasSize(3)
+    assertThat(ManagedItemType.entries.map { it.colorResource() }.toSet()).hasSize(3)
+  }
+
   private fun project(id: String, name: String, groupId: String?): HubProject {
     return HubProject(id, "/tmp/$id", name, "1.0", "Kotlin", 1L, groupId = groupId)
   }
+
+  private fun managed(
+    id: String,
+    name: String,
+    type: ManagedItemType,
+    groupId: String?
+  ): ManagedItem = ManagedItem(id, type, name, null, 1L, groupId)
 }

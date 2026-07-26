@@ -21,43 +21,60 @@
     app:layout_constraintStart_toStartOf="parent"
     app:layout_constraintTop_toTopOf="parent">
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
-      android:id="@+id/project_hub_filter"
+    <HorizontalScrollView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      app:selectionRequired="true"
-      app:singleSelection="true">
+      android:fillViewport="true"
+      android:scrollbars="none">
 
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/project_hub_filter_all"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="0dp"
+      <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/project_hub_filter"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:checkable="true"
-        android:minWidth="0dp"
-        android:text="@string/project_hub_filter_all" />
+        app:selectionRequired="true"
+        app:singleSelection="true">
 
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/project_hub_filter_groups"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:checkable="true"
-        android:minWidth="0dp"
-        android:text="@string/project_hub_filter_groups" />
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_filter_all"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:checkable="true"
+          android:text="@string/project_hub_filter_all" />
 
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/project_hub_filter_projects"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:checkable="true"
-        android:minWidth="0dp"
-        android:text="@string/project_hub_filter_projects" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_filter_groups"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:checkable="true"
+          android:text="@string/project_hub_filter_groups" />
+
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_filter_projects"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:checkable="true"
+          android:text="@string/project_hub_filter_projects" />
+
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_filter_servers"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:checkable="true"
+          android:text="@string/project_hub_filter_servers" />
+
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/project_hub_filter_databases"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:checkable="true"
+          android:text="@string/project_hub_filter_databases" />
+      </com.google.android.material.button.MaterialButtonToggleGroup>
+    </HorizontalScrollView>
 
     <LinearLayout
       android:layout_width="match_parent"
@@ -66,12 +83,16 @@
       android:gravity="center_vertical|end"
       android:orientation="horizontal">
 
-      <TextView
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/project_hub_grid_columns"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="@string/project_hub_view_label"
-        android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
+        android:gravity="center_vertical|start"
+        android:textAlignment="viewStart"
+        android:contentDescription="@string/project_hub_grid_columns"
+        tools:text="3 por linha" />
 
       <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/project_hub_view_mode"
@@ -99,14 +120,6 @@
           app:icon="@drawable/ic_project_hub_grid" />
       </com.google.android.material.button.MaterialButtonToggleGroup>
 
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/project_hub_grid_columns"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/content_padding"
-        android:contentDescription="@string/project_hub_grid_columns"
-        tools:text="3 por linha" />
     </LinearLayout>
   </LinearLayout>
 

@@ -9,6 +9,7 @@
 
 package com.itsaky.androidide.projecthub.ui
 
+import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
 import android.view.LayoutInflater
@@ -21,14 +22,20 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.itsaky.androidide.projecthub.ProjectHubViewModel
 import com.itsaky.androidide.projecthub.R
 import com.itsaky.androidide.projecthub.databinding.LayoutDialogGroupProjectsBinding
+import com.itsaky.androidide.projecthub.databinding.LayoutDialogManagedItemBinding
 import com.itsaky.androidide.projecthub.databinding.LayoutDialogProjectGroupBinding
 import com.itsaky.androidide.projecthub.model.GroupColor
 import com.itsaky.androidide.projecthub.model.GroupIcon
 import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ManagedItem
+import com.itsaky.androidide.projecthub.model.ManagedItemType
 import com.itsaky.androidide.projecthub.model.ProjectGroup
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
 import com.itsaky.androidide.projecthub.model.ProjectHubDisplaySettings
+import com.itsaky.androidide.projecthub.model.ProjectHubFilter
+import com.itsaky.androidide.projecthub.model.ProjectHubItem
 import com.itsaky.androidide.projecthub.model.ProjectStatus
+import com.itsaky.androidide.projecthub.model.items
 import com.itsaky.androidide.resources.R as ResourcesR
 import com.itsaky.androidide.utils.DialogUtils
 
@@ -39,8 +46,10 @@ class ProjectHubDialogs(
 ) {
 
   private val activeDialogs = mutableSetOf<AlertDialog>()
+  private var isActive = true
 
   fun dismissAll() {
+    isActive = false
     activeDialogs.toList().forEach { dialog ->
       if (dialog.isShowing) dialog.dismiss()
     }
@@ -130,7 +139,7 @@ class ProjectHubDialogs(
   fun showProjectOptions(
     project: HubProject,
     anchor: View,
-    beforeAction: () -> Unit = {}
+    onDeleted: () -> Unit = {}
   ) {
     ProjectHubActionMenu.show(
       context,
@@ -149,10 +158,65 @@ class ProjectHubDialogs(
         )
       )
     ) { action ->
-      beforeAction()
       when (action) {
         ACTION_CHANGE_STATUS -> showStatusPicker(project)
-        ACTION_DELETE_PROJECT -> confirmDeleteProject(project)
+        ACTION_DELETE_PROJECT -> confirmDeleteProject(project, onDeleted)
+      }
+    }
+  }
+
+  fun showCreateManagedItem(
+    type: ManagedItemType,
+    groupId: String?,
+    suggestedName: String = "",
+    path: String? = null
+  ) {
+    showManagedItemEditor(
+      initialType = type,
+      initialGroupId = groupId,
+      suggestedName = suggestedName,
+      initialPath = path
+    )
+  }
+
+  fun showManagedItemOptions(
+    item: ManagedItem,
+    catalog: ProjectHubCatalog,
+    anchor: View,
+    onChanged: () -> Unit = {}
+  ) {
+    ProjectHubActionMenu.show(
+      context,
+      anchor,
+      listOf(
+        ProjectHubActionItem(
+          ACTION_EDIT_MANAGED,
+          R.string.project_hub_edit_managed,
+          ResourcesR.drawable.ic_file_rename
+        ),
+        ProjectHubActionItem(
+          ACTION_MOVE_MANAGED,
+          R.string.project_hub_move_managed,
+          ResourcesR.drawable.ic_folder
+        ),
+        ProjectHubActionItem(
+          ACTION_DELETE_MANAGED,
+          R.string.project_hub_delete_managed,
+          ResourcesR.drawable.ic_delete,
+          destructive = true
+        )
+      )
+    ) { action ->
+      when (action) {
+        ACTION_EDIT_MANAGED -> showManagedItemEditor(item = item, onSaved = onChanged)
+        ACTION_MOVE_MANAGED -> showDestinationPicker(catalog) { destination ->
+          viewModel.moveManagedItem(item.id, destination) callback@{ result ->
+            if (!isUiValid()) return@callback
+            result.onSuccess { onChanged() }
+              .onFailure { showOperationError(R.string.project_hub_managed_move_failed) }
+          }
+        }
+        ACTION_DELETE_MANAGED -> confirmDeleteManagedItem(item, onChanged)
       }
     }
   }
@@ -223,15 +287,14 @@ class ProjectHubDialogs(
             binding.groupNameLayout.error = null
             val color = colors[colorLabels.indexOf(binding.groupColor.text.toString()).coerceAtLeast(0)]
             val icon = icons[iconLabels.indexOf(binding.groupIcon.text.toString()).coerceAtLeast(0)]
-            val onComplete: (Result<ProjectGroup>) -> Unit = { result ->
-              if (dialog.isShowing) {
-                dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
-                result.onSuccess { saved ->
-                  dialog.dismiss()
-                  onSaved(saved)
-                }.onFailure {
-                  binding.groupNameLayout.error = context.getString(R.string.project_hub_group_failed)
-                }
+            val onComplete: (Result<ProjectGroup>) -> Unit = callback@{ result ->
+              if (!isUiValid() || !dialog.isShowing) return@callback
+              dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+              result.onSuccess { saved ->
+                dialog.dismiss()
+                onSaved(saved)
+              }.onFailure {
+                binding.groupNameLayout.error = context.getString(R.string.project_hub_group_failed)
               }
             }
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
@@ -261,6 +324,76 @@ class ProjectHubDialogs(
     dialog.show()
   }
 
+  private fun showManagedItemEditor(
+    item: ManagedItem? = null,
+    initialType: ManagedItemType = item?.type ?: ManagedItemType.SAMP,
+    initialGroupId: String? = item?.groupId,
+    suggestedName: String = item?.name.orEmpty(),
+    initialPath: String? = item?.path,
+    onSaved: () -> Unit = {}
+  ) {
+    val binding = LayoutDialogManagedItemBinding.inflate(inflater)
+    val types = ManagedItemType.entries
+    val typeLabels = types.map { context.getString(it.labelResource()) }
+    binding.managedType.setAdapter(dropdownAdapter(typeLabels))
+    binding.managedType.setText(typeLabels[types.indexOf(initialType)], false)
+    binding.managedName.setText(suggestedName)
+    binding.managedPath.setText(initialPath.orEmpty())
+
+    val dialog = DialogUtils.newMaterialDialogBuilder(context)
+      .setTitle(if (item == null) R.string.project_hub_create_managed else R.string.project_hub_edit_managed)
+      .setView(binding.root)
+      .setPositiveButton(if (item == null) R.string.project_hub_create_managed else R.string.project_hub_save, null)
+      .setNegativeButton(R.string.project_hub_cancel, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        val name = binding.managedName.text?.toString().orEmpty().trim()
+        if (name.isEmpty()) {
+          binding.managedNameLayout.error = context.getString(R.string.project_hub_managed_name_required)
+          return@setOnClickListener
+        }
+        binding.managedNameLayout.error = null
+        val type = types[typeLabels.indexOf(binding.managedType.text.toString()).coerceAtLeast(0)]
+        val path = binding.managedPath.text?.toString()
+        val onComplete: (Result<ManagedItem>) -> Unit = callback@{ result ->
+          if (!isUiValid() || !dialog.isShowing) return@callback
+          dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+          result.onSuccess {
+            dialog.dismiss()
+            onSaved()
+          }.onFailure {
+            binding.managedNameLayout.error = context.getString(
+              R.string.project_hub_managed_save_failed
+            )
+          }
+        }
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+        if (item == null) {
+          viewModel.createManagedItem(
+            type = type,
+            name = name,
+            path = path,
+            groupId = initialGroupId,
+            onComplete = onComplete
+          )
+        } else {
+          viewModel.updateManagedItem(
+            itemId = item.id,
+            type = type,
+            name = name,
+            path = path,
+            lastModified = System.currentTimeMillis(),
+            groupId = item.groupId,
+            onComplete = onComplete
+          )
+        }
+      }
+    }
+    track(dialog)
+    dialog.show()
+  }
+
   private fun showGroupProjects(
     group: ProjectGroup,
     catalog: ProjectHubCatalog,
@@ -269,42 +402,58 @@ class ProjectHubDialogs(
   ) {
     val binding = LayoutDialogGroupProjectsBinding.inflate(inflater)
     lateinit var dialog: AlertDialog
-    val projects = catalog.projects.filter { it.groupId == group.id }
-      .sortedBy { it.name.lowercase() }
-    val adapter = ProjectCardsAdapter(
-      onProjectClick = { project, anchor ->
-        if (managementMode) {
-          showManagedProjectOptions(project, anchor) {
+    val items = catalog.items(ProjectHubFilter.ALL, group.id)
+    val adapter = ProjectItemsAdapter(
+      onItemClick = { item, anchor ->
+        when (item) {
+          is ProjectHubItem.AndroidProject -> if (managementMode) {
+            showManagedProjectOptions(item.project, anchor) { dialog.dismiss() }
+          } else {
             dialog.dismiss()
+            onProjectOpen(item.project)
           }
-        } else {
-          dialog.dismiss()
-          onProjectOpen(project)
+          is ProjectHubItem.Managed -> showManagedItemOptions(
+            item.item,
+            catalog,
+            anchor
+          ) { dialog.dismiss() }
         }
       },
-      onProjectLongClick = { project, anchor ->
-        if (managementMode) {
-          showManagedProjectOptions(project, anchor) { dialog.dismiss() }
-        } else {
-          showProjectOptions(project, anchor) { dialog.dismiss() }
+      onItemLongClick = { item, anchor ->
+        when (item) {
+          is ProjectHubItem.AndroidProject -> if (managementMode) {
+            showManagedProjectOptions(item.project, anchor) { dialog.dismiss() }
+          } else {
+            showProjectOptions(item.project, anchor) { dialog.dismiss() }
+          }
+          is ProjectHubItem.Managed -> showManagedItemOptions(
+            item.item,
+            catalog,
+            anchor
+          ) { dialog.dismiss() }
         }
       }
     )
     binding.groupProjectsHint.isVisible = managementMode
-    binding.groupProjectsEmpty.isVisible = projects.isEmpty()
-    binding.groupProjectsList.isVisible = projects.isNotEmpty()
+    binding.groupProjectsEmpty.isVisible = items.isEmpty()
+    binding.groupProjectsList.isVisible = items.isNotEmpty()
     binding.groupProjectsList.layoutManager = LinearLayoutManager(context)
     binding.groupProjectsList.adapter = adapter
-    adapter.submitList(projects)
+    adapter.submitList(items)
 
     dialog = DialogUtils.newMaterialDialogBuilder(context)
       .setTitle(group.name)
       .setView(binding.root)
-      .setPositiveButton(R.string.project_hub_move_project) { _, _ ->
-        showMigrationPicker(group, catalog)
-      }
+      .setPositiveButton(R.string.project_hub_move_project, null)
       .setNegativeButton(R.string.project_hub_close, null)
       .create()
+    dialog.setOnShowListener {
+      dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        showMigrationPicker(group, catalog) {
+          if (isUiValid() && dialog.isShowing) dialog.dismiss()
+        }
+      }
+    }
     track(dialog) { binding.groupProjectsList.adapter = null }
     dialog.show()
   }
@@ -333,17 +482,28 @@ class ProjectHubDialogs(
     ) { action ->
       when (action) {
         ACTION_REMOVE_FROM_GROUP -> {
-          viewModel.moveProject(project.id, null)
-          onChanged()
+          viewModel.moveProject(project.id, null) callback@{ result ->
+            if (!isUiValid()) return@callback
+            result.onSuccess { onChanged() }
+              .onFailure { showOperationError(R.string.project_hub_project_move_failed) }
+          }
         }
         ACTION_DELETE_PROJECT -> confirmDeleteProject(project, onChanged)
       }
     }
   }
 
-  private fun showMigrationPicker(group: ProjectGroup, catalog: ProjectHubCatalog) {
-    val candidates = catalog.projects.filter { it.groupId != group.id }
-      .sortedBy { it.name.lowercase() }
+  private fun showMigrationPicker(
+    group: ProjectGroup,
+    catalog: ProjectHubCatalog,
+    onMoved: () -> Unit
+  ) {
+    val candidates = buildList<ProjectHubItem> {
+      catalog.projects.filter { it.groupId != group.id }
+        .mapTo(this) { ProjectHubItem.AndroidProject(it) }
+      catalog.managedItems.filter { it.groupId != group.id }
+        .mapTo(this) { ProjectHubItem.Managed(it) }
+    }.sortedBy { it.name.lowercase() }
     if (candidates.isEmpty()) {
       show(DialogUtils.newMaterialDialogBuilder(context)
         .setTitle(R.string.project_hub_move_project)
@@ -352,36 +512,131 @@ class ProjectHubDialogs(
       return
     }
 
-    show(DialogUtils.newMaterialDialogBuilder(context)
+    val dialog = DialogUtils.newMaterialDialogBuilder(context)
       .setTitle(R.string.project_hub_move_project)
-      .setItems(candidates.map(HubProject::name).toTypedArray()) { dialog, which ->
-        viewModel.moveProject(candidates[which].id, group.id)
-        dialog.dismiss()
+      .setItems(candidates.map(::itemLabel).toTypedArray(), null)
+      .setNegativeButton(R.string.project_hub_cancel, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.listView.setOnItemClickListener { _, _, which, _ ->
+        val item = candidates[which]
+        dialog.listView.isEnabled = false
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = false
+        moveItem(item, group.id) callback@{ result ->
+          if (!isUiValid() || !dialog.isShowing) return@callback
+          dialog.listView.isEnabled = true
+          dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = true
+          result.onSuccess {
+            dialog.dismiss()
+            onMoved()
+          }.onFailure {
+            showOperationError(item.moveFailureMessage())
+          }
+        }
       }
-      .setNegativeButton(R.string.project_hub_cancel, null))
+    }
+    track(dialog)
+    dialog.show()
   }
 
   private fun confirmDeleteGroup(group: ProjectGroup) {
-    show(DialogUtils.newMaterialDialogBuilder(context)
+    val dialog = DialogUtils.newMaterialDialogBuilder(context)
       .setTitle(context.getString(R.string.project_hub_delete_group_title, group.name))
       .setMessage(R.string.project_hub_delete_group_message)
       .setNegativeButton(R.string.project_hub_cancel, null)
-      .setPositiveButton(R.string.project_hub_delete) { dialog, _ ->
-        viewModel.deleteGroup(group.id)
-        dialog.dismiss()
-      })
+      .setPositiveButton(R.string.project_hub_delete, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = false
+        viewModel.deleteGroup(group.id) callback@{ result ->
+          if (!isUiValid() || !dialog.isShowing) return@callback
+          dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+          dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = true
+          result.onSuccess { dialog.dismiss() }
+            .onFailure { showOperationError(R.string.project_hub_group_delete_failed) }
+        }
+      }
+    }
+    track(dialog)
+    dialog.show()
   }
 
   private fun confirmDeleteProject(project: HubProject, onDeleted: () -> Unit = {}) {
-    show(DialogUtils.newMaterialDialogBuilder(context)
+    val dialog = DialogUtils.newMaterialDialogBuilder(context)
       .setTitle(context.getString(R.string.project_hub_delete_project_title, project.name))
       .setMessage(R.string.project_hub_delete_project_message)
       .setNegativeButton(R.string.project_hub_cancel, null)
-      .setPositiveButton(R.string.project_hub_delete) { dialog, _ ->
-        viewModel.deleteProject(project.id)
-        dialog.dismiss()
-        onDeleted()
-      })
+      .setPositiveButton(R.string.project_hub_delete, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = false
+        viewModel.deleteProject(project.id) callback@{ result ->
+          if (!isUiValid() || !dialog.isShowing) return@callback
+          dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+          dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = true
+          result.onSuccess {
+            dialog.dismiss()
+            onDeleted()
+          }.onFailure {
+            showOperationError(R.string.project_hub_project_delete_failed)
+          }
+        }
+      }
+    }
+    track(dialog)
+    dialog.show()
+  }
+
+  private fun confirmDeleteManagedItem(item: ManagedItem, onDeleted: () -> Unit) {
+    val dialog = DialogUtils.newMaterialDialogBuilder(context)
+      .setTitle(context.getString(R.string.project_hub_delete_managed_title, item.name))
+      .setMessage(R.string.project_hub_delete_managed_message)
+      .setNegativeButton(R.string.project_hub_cancel, null)
+      .setPositiveButton(R.string.project_hub_delete, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = false
+        viewModel.deleteManagedItem(item.id) callback@{ result ->
+          if (!isUiValid() || !dialog.isShowing) return@callback
+          dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+          dialog.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = true
+          result.onSuccess {
+            dialog.dismiss()
+            onDeleted()
+          }.onFailure {
+            showOperationError(R.string.project_hub_managed_delete_failed)
+          }
+        }
+      }
+    }
+    track(dialog)
+    dialog.show()
+  }
+
+  private fun itemLabel(item: ProjectHubItem): String = when (item) {
+    is ProjectHubItem.AndroidProject -> context.getString(
+      R.string.project_hub_item_with_type,
+      item.name,
+      context.getString(R.string.project_hub_android)
+    )
+    is ProjectHubItem.Managed -> context.getString(
+      R.string.project_hub_item_with_type,
+      item.name,
+      context.getString(item.item.type.labelResource())
+    )
+  }
+
+  private fun showOperationError(message: Int) {
+    if (!isUiValid()) return
+    show(DialogUtils.newMaterialDialogBuilder(context)
+      .setMessage(message)
+      .setPositiveButton(R.string.project_hub_close, null))
   }
 
   private fun showStatusPicker(project: HubProject) {
@@ -417,6 +672,28 @@ class ProjectHubDialogs(
     return track(builder.show())
   }
 
+  private fun moveItem(
+    item: ProjectHubItem,
+    groupId: String?,
+    onComplete: (Result<Unit>) -> Unit
+  ) {
+    when (item) {
+      is ProjectHubItem.AndroidProject -> viewModel.moveProject(item.id, groupId, onComplete)
+      is ProjectHubItem.Managed -> viewModel.moveManagedItem(item.id, groupId, onComplete)
+    }
+  }
+
+  private fun ProjectHubItem.moveFailureMessage(): Int = when (this) {
+    is ProjectHubItem.AndroidProject -> R.string.project_hub_project_move_failed
+    is ProjectHubItem.Managed -> R.string.project_hub_managed_move_failed
+  }
+
+  private fun isUiValid(): Boolean {
+    if (!isActive) return false
+    val activity = context as? Activity ?: return true
+    return !activity.isFinishing && !activity.isDestroyed && !activity.isChangingConfigurations
+  }
+
   private fun track(dialog: AlertDialog, onDismiss: () -> Unit = {}): AlertDialog {
     activeDialogs += dialog
     dialog.setOnDismissListener {
@@ -437,5 +714,8 @@ class ProjectHubDialogs(
     const val ACTION_DELETE_GROUP = 4
     const val ACTION_REMOVE_FROM_GROUP = 5
     const val ACTION_DELETE_PROJECT = 6
+    const val ACTION_EDIT_MANAGED = 7
+    const val ACTION_MOVE_MANAGED = 8
+    const val ACTION_DELETE_MANAGED = 9
   }
 }

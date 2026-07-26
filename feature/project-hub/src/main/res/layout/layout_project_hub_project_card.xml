@@ -19,23 +19,25 @@
     android:minHeight="@dimen/project_hub_project_card_min_height"
     android:padding="@dimen/content_padding_double">
 
-    <ImageView
-      android:id="@+id/project_icon"
-      android:layout_width="@dimen/project_hub_project_icon_size"
-      android:layout_height="@dimen/project_hub_project_icon_size"
-      android:contentDescription="@null"
-      android:src="@drawable/ic_android"
+    <View
+      android:id="@+id/project_status"
+      android:layout_width="@dimen/project_hub_group_color_width"
+      android:layout_height="0dp"
+      android:background="@color/project_hub_status_active"
+      android:contentDescription="@string/project_hub_status_active"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintStart_toStartOf="parent"
       app:layout_constraintTop_toTopOf="parent" />
 
-    <View
-      android:id="@+id/project_status"
-      android:layout_width="@dimen/project_hub_status_size"
-      android:layout_height="@dimen/project_hub_status_size"
-      android:background="@drawable/bg_project_hub_status"
-      android:contentDescription="@string/project_hub_status_active"
-      app:layout_constraintEnd_toEndOf="parent"
+    <ImageView
+      android:id="@+id/project_icon"
+      android:layout_width="@dimen/project_hub_project_icon_size"
+      android:layout_height="@dimen/project_hub_project_icon_size"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:contentDescription="@null"
+      android:src="@drawable/ic_android"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintStart_toEndOf="@id/project_status"
       app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
@@ -48,7 +50,7 @@
       android:maxLines="1"
       android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
       android:textStyle="bold"
-      app:layout_constraintEnd_toStartOf="@id/project_status"
+      app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintStart_toEndOf="@id/project_icon"
       app:layout_constraintTop_toTopOf="@id/project_icon"
       tools:text="Meu aplicativo" />
@@ -67,16 +69,29 @@
       tools:text="Versão 1.0 · Kotlin" />
 
     <TextView
-      android:id="@+id/project_modified"
+      android:id="@+id/project_path"
       android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/content_padding"
+      android:layout_marginTop="@dimen/content_padding_half"
       android:ellipsize="end"
       android:maxLines="1"
       android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
       app:layout_constraintEnd_toEndOf="@id/project_name"
       app:layout_constraintStart_toStartOf="@id/project_name"
       app:layout_constraintTop_toBottomOf="@id/project_metadata"
+      tools:text="/storage/emulated/0/Projetos/MeuApp" />
+
+    <TextView
+      android:id="@+id/project_modified"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+      app:layout_constraintEnd_toEndOf="@id/project_name"
+      app:layout_constraintStart_toStartOf="@id/project_name"
+      app:layout_constraintTop_toBottomOf="@id/project_path"
       tools:text="Modificado em 25 jul. 2026" />
 
   </androidx.constraintlayout.widget.ConstraintLayout>

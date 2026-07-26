@@ -23,6 +23,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
 import com.itsaky.androidide.templates.Template
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -49,6 +50,8 @@ class MainViewModel : ViewModel() {
   private val _currentScreen = MutableLiveData(-1)
   private val _previousScreen = AtomicInteger(-1)
   private val _isTransitionInProgress = MutableLiveData(false)
+  private var pendingProjectOpen: File? = null
+  private var pendingProjectRegistrationFailure = false
 
   internal val template = MutableLiveData<Template<*>>(null)
   internal val creatingProject = MutableLiveData(false)
@@ -67,6 +70,28 @@ class MainViewModel : ViewModel() {
   fun setScreen(screen: Int) {
     _previousScreen.set(_currentScreen.value ?: SCREEN_MAIN)
     _currentScreen.value = screen
+  }
+
+  @Synchronized
+  fun queueProjectOpen(projectDir: File) {
+    pendingProjectOpen = projectDir
+  }
+
+  @Synchronized
+  fun consumePendingProjectOpen(): File? {
+    return pendingProjectOpen.also { pendingProjectOpen = null }
+  }
+
+  @Synchronized
+  fun queueProjectRegistrationFailure() {
+    pendingProjectRegistrationFailure = true
+  }
+
+  @Synchronized
+  fun consumeProjectRegistrationFailure(): Boolean {
+    return pendingProjectRegistrationFailure.also {
+      pendingProjectRegistrationFailure = false
+    }
   }
 
   fun postTransition(owner: LifecycleOwner, action: Runnable) {

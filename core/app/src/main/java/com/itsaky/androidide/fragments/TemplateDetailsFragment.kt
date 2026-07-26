@@ -25,7 +25,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.transition.TransitionManager
 import com.itsaky.androidide.R
 import com.itsaky.androidide.R.string
-import com.itsaky.androidide.activities.MainActivity
 import com.itsaky.androidide.adapters.TemplateWidgetsListAdapter
 import com.itsaky.androidide.databinding.FragmentTemplateDetailsBinding
 import com.itsaky.androidide.projecthub.ProjectHubViewModel
@@ -37,7 +36,6 @@ import com.itsaky.androidide.templates.Template
 import com.itsaky.androidide.templates.impl.ConstraintVerifier
 import com.itsaky.androidide.utils.TemplateRecipeExecutor
 import com.itsaky.androidide.utils.flashError
-import com.itsaky.androidide.utils.flashSuccess
 import com.itsaky.androidide.viewmodel.MainViewModel
 import org.slf4j.LoggerFactory
 
@@ -84,6 +82,7 @@ class TemplateDetailsFragment :
     binding.finish.setOnClickListener {
       viewModel.creatingProject.value = true
       val template = viewModel.template.value ?: run {
+        viewModel.creatingProject.value = false
         viewModel.setScreen(MainViewModel.SCREEN_MAIN)
         return@setOnClickListener
       }
@@ -101,13 +100,12 @@ class TemplateDetailsFragment :
         return@setOnClickListener
       }
 
-      viewModel.creatingProject.value = true
       executeAsyncProvideError({
         template.recipe.execute(TemplateRecipeExecutor())
       }) { result, err ->
 
-        viewModel.creatingProject.value = false
         if (result == null || err != null || result !is ProjectTemplateRecipeResult) {
+          viewModel.creatingProject.value = false
           err?.printStackTrace()
           log.error("Failed to create project. result={}, err={}", result, err?.message)
           if (err != null) {
@@ -118,18 +116,18 @@ class TemplateDetailsFragment :
           return@executeAsyncProvideError
         }
 
-        viewModel.setScreen(MainViewModel.SCREEN_MAIN)
-        flashSuccess(string.project_created_successfully)
-
-        viewModel.postTransition(viewLifecycleOwner) {
-          val projectDir = result.data.projectDir
-          val destinationGroupId = projectHubViewModel.pendingGroupId
-          projectHubViewModel.pendingGroupId = null
-          projectHubViewModel.registerProject(
-            projectDir,
-            destinationGroupId
-          )
-          (requireActivity() as MainActivity).openProject(projectDir)
+        val projectDir = result.data.projectDir
+        val destinationGroupId = projectHubViewModel.pendingGroupId
+        projectHubViewModel.pendingGroupId = null
+        projectHubViewModel.registerProject(projectDir, destinationGroupId) { registration ->
+          viewModel.creatingProject.value = false
+          registration.onSuccess {
+            viewModel.queueProjectOpen(projectDir)
+            viewModel.setScreen(MainViewModel.SCREEN_MAIN)
+          }.onFailure {
+            viewModel.queueProjectRegistrationFailure()
+            viewModel.setScreen(MainViewModel.SCREEN_MAIN)
+          }
         }
       }
     }
@@ -143,4 +141,5 @@ class TemplateDetailsFragment :
     binding.widgets.adapter = TemplateWidgetsListAdapter(template.widgets)
     binding.title.setText(template.templateName)
   }
+
 }

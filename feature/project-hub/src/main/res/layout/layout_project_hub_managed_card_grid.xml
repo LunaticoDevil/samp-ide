@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:layout_margin="@dimen/content_padding_half"
+  android:clickable="true"
+  android:focusable="true"
+  android:foreground="?attr/selectableItemBackground"
+  app:cardElevation="@dimen/project_hub_card_elevation"
+  app:strokeColor="?attr/colorOutlineVariant"
+  app:strokeWidth="@dimen/project_hub_card_stroke">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:minHeight="@dimen/project_hub_grid_project_min_height"
+    android:orientation="vertical">
+
+    <View
+      android:id="@+id/managed_accent"
+      android:layout_width="match_parent"
+      android:layout_height="@dimen/project_hub_group_color_width"
+      android:background="@color/project_hub_samp" />
+
+    <ImageView
+      android:id="@+id/managed_icon"
+      android:layout_width="@dimen/project_hub_project_icon_size"
+      android:layout_height="@dimen/project_hub_project_icon_size"
+      android:layout_marginTop="@dimen/content_padding_double"
+      android:contentDescription="@null"
+      android:src="@drawable/ic_project_hub_samp"
+      app:tint="@color/project_hub_samp" />
+
+    <TextView
+      android:id="@+id/managed_name"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:layout_marginTop="@dimen/content_padding"
+      android:layout_marginEnd="@dimen/content_padding_double"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+      android:textStyle="bold"
+      tools:text="Servidor principal" />
+
+    <TextView
+      android:id="@+id/managed_type"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:layout_marginEnd="@dimen/content_padding_double"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+      tools:text="Servidor SA-MP" />
+
+    <TextView
+      android:id="@+id/managed_path"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:layout_marginEnd="@dimen/content_padding_double"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+      tools:text="/storage/emulated/0/servidor" />
+
+    <TextView
+      android:id="@+id/managed_modified"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:layout_marginEnd="@dimen/content_padding_double"
+      android:layout_marginBottom="@dimen/content_padding_double"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+      tools:text="Modificado em 25 jul. 2026" />
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

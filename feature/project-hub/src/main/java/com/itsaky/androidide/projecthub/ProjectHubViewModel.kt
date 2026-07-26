@@ -21,6 +21,8 @@ import com.itsaky.androidide.projecthub.data.SharedPreferencesProjectHubReposito
 import com.itsaky.androidide.projecthub.model.GroupColor
 import com.itsaky.androidide.projecthub.model.GroupIcon
 import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ManagedItem
+import com.itsaky.androidide.projecthub.model.ManagedItemType
 import com.itsaky.androidide.projecthub.model.ProjectGroup
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
 import com.itsaky.androidide.projecthub.model.ProjectHubDisplaySettings
@@ -28,6 +30,7 @@ import com.itsaky.androidide.projecthub.model.ProjectHubFilter
 import com.itsaky.androidide.projecthub.model.ProjectHubViewMode
 import com.itsaky.androidide.projecthub.model.ProjectStatus
 import com.itsaky.androidide.projecthub.model.effectiveDisplaySettings
+import com.itsaky.androidide.projecthub.model.removeGroupAndReleaseItems
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,11 +108,12 @@ class ProjectHubViewModel(
 
   fun registerProject(
     root: File,
-    groupId: String?
+    groupId: String?,
+    onComplete: (Result<HubProject>) -> Unit = {}
   ) {
     viewModelScope.launch {
       initialized.await()
-      runCatching {
+      val result = runCatching {
         mutationMutex.withLock {
           val catalog = currentCatalog()
           val normalizedPath = withContext(Dispatchers.IO) {
@@ -125,6 +129,7 @@ class ProjectHubViewModel(
           project
         }
       }.onFailure { log.error("Unable to register a project", it) }
+      onComplete(result)
     }
   }
 
@@ -148,13 +153,102 @@ class ProjectHubViewModel(
     }
   }
 
-  fun moveProject(projectId: String, groupId: String?) {
-    mutateCatalog("Unable to move project") { catalog ->
+  fun moveProject(
+    projectId: String,
+    groupId: String?,
+    onComplete: (Result<Unit>) -> Unit = {}
+  ) {
+    mutateCatalog("Unable to move project", { catalog ->
       val validGroupId = groupId?.takeIf { id -> catalog.groups.any { it.id == id } }
       catalog.copy(projects = catalog.projects.map { project ->
         if (project.id == projectId) project.copy(groupId = validGroupId) else project
       })
+    }, onComplete)
+  }
+
+  fun createManagedItem(
+    type: ManagedItemType,
+    name: String,
+    path: String?,
+    lastModified: Long = System.currentTimeMillis(),
+    groupId: String? = null,
+    onComplete: (Result<ManagedItem>) -> Unit = {}
+  ) {
+    viewModelScope.launch {
+      initialized.await()
+      val result = runCatching {
+        mutationMutex.withLock {
+          val catalog = currentCatalog()
+          val item = ManagedItem(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            name = normalizedManagedName(name),
+            path = path?.trim()?.takeIf { it.isNotEmpty() },
+            lastModified = lastModified,
+            groupId = validGroupId(catalog, groupId)
+          )
+          persist(catalog.copy(managedItems = catalog.managedItems + item))
+          item
+        }
+      }.onFailure { log.error("Unable to create a managed item", it) }
+      onComplete(result)
     }
+  }
+
+  fun updateManagedItem(
+    itemId: String,
+    type: ManagedItemType,
+    name: String,
+    path: String?,
+    lastModified: Long,
+    groupId: String?,
+    onComplete: (Result<ManagedItem>) -> Unit = {}
+  ) {
+    viewModelScope.launch {
+      initialized.await()
+      val result = runCatching {
+        mutationMutex.withLock {
+          val catalog = currentCatalog()
+          val current = requireNotNull(catalog.managedItems.firstOrNull { it.id == itemId }) {
+            "Managed item not found"
+          }
+          val updated = current.copy(
+            type = type,
+            name = normalizedManagedName(name),
+            path = path?.trim()?.takeIf { it.isNotEmpty() },
+            lastModified = lastModified,
+            groupId = validGroupId(catalog, groupId)
+          )
+          persist(catalog.copy(managedItems = catalog.managedItems.map {
+            if (it.id == itemId) updated else it
+          }))
+          updated
+        }
+      }.onFailure { log.error("Unable to update a managed item", it) }
+      onComplete(result)
+    }
+  }
+
+  fun moveManagedItem(
+    itemId: String,
+    groupId: String?,
+    onComplete: (Result<Unit>) -> Unit = {}
+  ) {
+    mutateCatalog("Unable to move a managed item", { catalog ->
+      val destination = validGroupId(catalog, groupId)
+      catalog.copy(managedItems = catalog.managedItems.map { item ->
+        if (item.id == itemId) item.copy(groupId = destination) else item
+      })
+    }, onComplete)
+  }
+
+  fun deleteManagedItem(
+    itemId: String,
+    onComplete: (Result<Unit>) -> Unit = {}
+  ) {
+    mutateCatalog("Unable to delete a managed item", { catalog ->
+      catalog.copy(managedItems = catalog.managedItems.filterNot { it.id == itemId })
+    }, onComplete)
   }
 
   fun updateGroup(
@@ -193,21 +287,22 @@ class ProjectHubViewModel(
     }
   }
 
-  fun deleteGroup(groupId: String) {
-    mutateCatalog("Unable to delete project group") { catalog ->
-      catalog.copy(
-        groups = catalog.groups.filterNot { it.id == groupId },
-        projects = catalog.projects.map { project ->
-          if (project.groupId == groupId) project.copy(groupId = null) else project
-        }
-      )
-    }
+  fun deleteGroup(
+    groupId: String,
+    onComplete: (Result<Unit>) -> Unit = {}
+  ) {
+    mutateCatalog("Unable to delete project group", { catalog ->
+      catalog.removeGroupAndReleaseItems(groupId)
+    }, onComplete)
   }
 
-  fun deleteProject(projectId: String) {
-    mutateCatalog("Unable to remove project from catalog") { catalog ->
+  fun deleteProject(
+    projectId: String,
+    onComplete: (Result<Unit>) -> Unit = {}
+  ) {
+    mutateCatalog("Unable to remove project from catalog", { catalog ->
       catalog.copy(projects = catalog.projects.filterNot { it.id == projectId })
-    }
+    }, onComplete)
   }
 
   fun updateFilter(filter: ProjectHubFilter) {
@@ -247,11 +342,12 @@ class ProjectHubViewModel(
 
   private fun mutateCatalog(
     errorMessage: String,
-    mutation: (ProjectHubCatalog) -> ProjectHubCatalog
+    mutation: (ProjectHubCatalog) -> ProjectHubCatalog,
+    onComplete: (Result<Unit>) -> Unit = {}
   ) {
     viewModelScope.launch {
       initialized.await()
-      runCatching {
+      val result = runCatching {
         mutationMutex.withLock {
           val catalog = currentCatalog()
           val updated = withContext(Dispatchers.IO) { mutation(catalog) }
@@ -260,6 +356,7 @@ class ProjectHubViewModel(
           }
         }
       }.onFailure { log.error(errorMessage, it) }
+      onComplete(result)
     }
   }
 
@@ -278,6 +375,16 @@ class ProjectHubViewModel(
 
   private fun currentCatalog(): ProjectHubCatalog = _state.value?.catalog ?: ProjectHubCatalog()
 
+  private fun normalizedManagedName(name: String): String {
+    return name.trim().also {
+      require(it.isNotEmpty()) { "Managed item name cannot be empty" }
+    }
+  }
+
+  private fun validGroupId(catalog: ProjectHubCatalog, groupId: String?): String? {
+    return groupId?.takeIf { id -> catalog.groups.any { it.id == id } }
+  }
+
   private fun sanitize(catalog: ProjectHubCatalog): ProjectHubCatalog {
     val groupIds = catalog.groups.mapTo(mutableSetOf(), ProjectGroup::id)
     val settings = catalog.effectiveDisplaySettings
@@ -287,6 +394,13 @@ class ProjectHubViewModel(
           project
         } else {
           project.copy(groupId = null)
+        }
+      },
+      managedItems = catalog.managedItems.orEmpty().map { item ->
+        if (item.groupId == null || item.groupId in groupIds) {
+          item
+        } else {
+          item.copy(groupId = null)
         }
       },
       displaySettings = settings.copy(gridColumns = settings.gridColumns.coerceIn(

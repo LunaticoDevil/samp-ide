@@ -19,11 +19,13 @@ import com.itsaky.androidide.projecthub.ProjectHubViewModel
 import com.itsaky.androidide.projecthub.ProjectHubViewModelFactory
 import com.itsaky.androidide.projecthub.databinding.FragmentProjectHubBinding
 import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ManagedItemType
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
 import com.itsaky.androidide.projecthub.model.ProjectHubDisplaySettings
 import com.itsaky.androidide.projecthub.model.ProjectHubFilter
 import com.itsaky.androidide.projecthub.model.ProjectHubViewMode
 import com.itsaky.androidide.projecthub.model.effectiveDisplaySettings
+import com.itsaky.androidide.projecthub.model.visibleItemCount
 import com.itsaky.androidide.projecthub.ui.ProjectHubActionItem
 import com.itsaky.androidide.projecthub.ui.ProjectHubActionMenu
 import com.itsaky.androidide.projecthub.ui.ProjectHubAdapter
@@ -78,6 +80,12 @@ class MainFragment : BaseFragment() {
     adapter = ProjectHubAdapter(
       onProjectClick = ::openPersistedProject,
       onProjectLongClick = { project, anchor -> dialogs().showProjectOptions(project, anchor) },
+      onManagedClick = { item, anchor ->
+        dialogs().showManagedItemOptions(item, catalog, anchor)
+      },
+      onManagedLongClick = { item, anchor ->
+        dialogs().showManagedItemOptions(item, catalog, anchor)
+      },
       onGroupClick = { group ->
         dialogs().showGroup(group, catalog, ::openPersistedProject)
       },
@@ -96,6 +104,8 @@ class MainFragment : BaseFragment() {
       projectHubViewModel.updateFilter(when (checkedId) {
         ProjectHubR.id.project_hub_filter_groups -> ProjectHubFilter.GROUPS
         ProjectHubR.id.project_hub_filter_projects -> ProjectHubFilter.PROJECTS
+        ProjectHubR.id.project_hub_filter_servers -> ProjectHubFilter.SERVERS
+        ProjectHubR.id.project_hub_filter_databases -> ProjectHubFilter.DATABASES
         else -> ProjectHubFilter.ALL
       })
     }
@@ -116,20 +126,32 @@ class MainFragment : BaseFragment() {
       adapter.submitCatalog(catalog, settings.filter, settings.viewMode)
       applyDisplaySettings(settings)
       binding.projectHubActions.isEnabled = !state.isLoading
-      val visibleItems = when (settings.filter) {
-        ProjectHubFilter.ALL -> catalog.groups.size + catalog.projects.count { it.groupId == null }
-        ProjectHubFilter.GROUPS -> catalog.groups.size
-        ProjectHubFilter.PROJECTS -> catalog.projects.count { it.groupId == null }
-      }
+      val visibleItems = catalog.visibleItemCount(settings.filter)
       binding.projectHubEmpty.isVisible = !state.isLoading && visibleItems == 0
       binding.projectHubList.isVisible = visibleItems > 0
+    }
+    mainViewModel.currentScreen.observe(viewLifecycleOwner) { screen ->
+      if (screen == MainViewModel.SCREEN_MAIN) {
+        consumePendingProjectResult()
+      }
     }
   }
 
   override fun onResume() {
     super.onResume()
+    consumePendingProjectResult()
     if (projectHubViewModel.state.value?.isLoading == false) {
       projectHubViewModel.refreshProjects()
+    }
+  }
+
+  private fun consumePendingProjectResult() {
+    if (!isResumed) return
+    if (mainViewModel.consumeProjectRegistrationFailure()) {
+      flashError(ProjectHubR.string.project_hub_register_project_failed)
+    }
+    mainViewModel.consumePendingProjectOpen()?.let { projectDir ->
+      (requireActivity() as MainActivity).openProject(projectDir)
     }
   }
 
@@ -150,12 +172,24 @@ class MainFragment : BaseFragment() {
         ProjectHubActionItem(
           ACTION_CREATE_PROJECT,
           ProjectHubR.string.project_hub_create_project,
-          ResourcesR.drawable.ic_add
+          ResourcesR.drawable.ic_add,
+          submenu = typeActions(
+            ACTION_CREATE_ANDROID,
+            ACTION_CREATE_SAMP,
+            ACTION_CREATE_OPENMP,
+            ACTION_CREATE_MYSQL
+          )
         ),
         ProjectHubActionItem(
           ACTION_OPEN_PROJECT,
           ProjectHubR.string.project_hub_open_project,
-          ResourcesR.drawable.ic_folder
+          ResourcesR.drawable.ic_folder,
+          submenu = typeActions(
+            ACTION_OPEN_ANDROID,
+            ACTION_OPEN_SAMP,
+            ACTION_OPEN_OPENMP,
+            ACTION_OPEN_MYSQL
+          )
         ),
         ProjectHubActionItem(
           ACTION_CLONE_REPOSITORY,
@@ -170,16 +204,50 @@ class MainFragment : BaseFragment() {
       )
     ) { action ->
       when (action) {
-        ACTION_CREATE_PROJECT -> selectDestination { groupId ->
+        ACTION_CREATE_ANDROID -> selectDestination { groupId ->
           projectHubViewModel.pendingGroupId = groupId
           showCreateProject()
         }
-        ACTION_OPEN_PROJECT -> selectDestination(::pickProjectDirectory)
+        ACTION_CREATE_SAMP -> createManagedItem(ManagedItemType.SAMP)
+        ACTION_CREATE_OPENMP -> createManagedItem(ManagedItemType.OPENMP)
+        ACTION_CREATE_MYSQL -> createManagedItem(ManagedItemType.MYSQL)
+        ACTION_OPEN_ANDROID -> selectDestination(::pickProjectDirectory)
+        ACTION_OPEN_SAMP -> openManagedItem(ManagedItemType.SAMP)
+        ACTION_OPEN_OPENMP -> openManagedItem(ManagedItemType.OPENMP)
+        ACTION_OPEN_MYSQL -> openManagedItem(ManagedItemType.MYSQL)
         ACTION_CLONE_REPOSITORY -> selectDestination(::cloneGitRepo)
         ACTION_CREATE_GROUP -> dialogs().showCreateGroup(catalog)
       }
     }
   }
+
+  private fun typeActions(
+    androidAction: Int,
+    sampAction: Int,
+    openMpAction: Int,
+    mysqlAction: Int
+  ): List<ProjectHubActionItem> = listOf(
+    ProjectHubActionItem(
+      androidAction,
+      ProjectHubR.string.project_hub_android,
+      ResourcesR.drawable.ic_android
+    ),
+    ProjectHubActionItem(
+      sampAction,
+      ProjectHubR.string.project_hub_samp,
+      ProjectHubR.drawable.ic_project_hub_samp
+    ),
+    ProjectHubActionItem(
+      openMpAction,
+      ProjectHubR.string.project_hub_openmp,
+      ProjectHubR.drawable.ic_project_hub_openmp
+    ),
+    ProjectHubActionItem(
+      mysqlAction,
+      ProjectHubR.string.project_hub_mysql,
+      ProjectHubR.drawable.ic_project_hub_mysql
+    )
+  )
 
   private fun applyDisplaySettings(settings: ProjectHubDisplaySettings) {
     val currentLayout = binding.projectHubList.layoutManager
@@ -204,6 +272,8 @@ class MainFragment : BaseFragment() {
       ProjectHubFilter.ALL -> ProjectHubR.id.project_hub_filter_all
       ProjectHubFilter.GROUPS -> ProjectHubR.id.project_hub_filter_groups
       ProjectHubFilter.PROJECTS -> ProjectHubR.id.project_hub_filter_projects
+      ProjectHubFilter.SERVERS -> ProjectHubR.id.project_hub_filter_servers
+      ProjectHubFilter.DATABASES -> ProjectHubR.id.project_hub_filter_databases
     })
     binding.projectHubViewMode.check(
       if (settings.viewMode == ProjectHubViewMode.GRID) {
@@ -226,8 +296,33 @@ class MainFragment : BaseFragment() {
 
   private fun pickProjectDirectory(groupId: String?) {
     pickDirectory { root ->
-      projectHubViewModel.registerProject(root, groupId)
-      (requireActivity() as MainActivity).openProject(root)
+      projectHubViewModel.registerProject(root, groupId) { result ->
+        if (!isAdded) return@registerProject
+        result.onSuccess {
+          (activity as? MainActivity)?.openProject(root)
+        }.onFailure {
+          flashError(ProjectHubR.string.project_hub_register_project_failed)
+        }
+      }
+    }
+  }
+
+  private fun createManagedItem(type: ManagedItemType) {
+    selectDestination { groupId ->
+      dialogs().showCreateManagedItem(type, groupId)
+    }
+  }
+
+  private fun openManagedItem(type: ManagedItemType) {
+    selectDestination { groupId ->
+      pickDirectory { root ->
+        dialogs().showCreateManagedItem(
+          type = type,
+          groupId = groupId,
+          suggestedName = root.name,
+          path = root.absolutePath
+        )
+      }
     }
   }
 
@@ -385,6 +480,14 @@ class MainFragment : BaseFragment() {
     const val ACTION_OPEN_PROJECT = 2
     const val ACTION_CLONE_REPOSITORY = 3
     const val ACTION_CREATE_GROUP = 4
+    const val ACTION_CREATE_ANDROID = 5
+    const val ACTION_CREATE_SAMP = 6
+    const val ACTION_CREATE_OPENMP = 7
+    const val ACTION_CREATE_MYSQL = 8
+    const val ACTION_OPEN_ANDROID = 9
+    const val ACTION_OPEN_SAMP = 10
+    const val ACTION_OPEN_OPENMP = 11
+    const val ACTION_OPEN_MYSQL = 12
 
     val log = LoggerFactory.getLogger(MainFragment::class.java)
   }

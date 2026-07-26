@@ -29,7 +29,8 @@ class SharedPreferencesProjectHubRepository(context: Context) : ProjectHubReposi
     if (json.isNullOrBlank()) {
       ProjectHubCatalog()
     } else {
-      gson.fromJson(json, ProjectHubCatalog::class.java) ?: ProjectHubCatalog()
+      val catalog = gson.fromJson(json, ProjectHubCatalog::class.java) ?: ProjectHubCatalog()
+      catalog.copy(managedItems = catalog.managedItems.orEmpty())
     }
   }
 

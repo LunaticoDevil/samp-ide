@@ -21,26 +21,30 @@
     android:orientation="vertical"
     android:padding="@dimen/content_padding_double">
 
-    <FrameLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content">
+
+      <View
+        android:id="@+id/project_status"
+        android:layout_width="@dimen/project_hub_group_color_width"
+        android:layout_height="0dp"
+        android:background="@color/project_hub_status_active"
+        android:contentDescription="@string/project_hub_status_active"
+        app:layout_constraintBottom_toBottomOf="@id/project_icon"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/project_icon" />
 
       <ImageView
         android:id="@+id/project_icon"
         android:layout_width="@dimen/project_hub_project_icon_size"
         android:layout_height="@dimen/project_hub_project_icon_size"
-        android:layout_gravity="center"
         android:contentDescription="@null"
-        android:src="@drawable/ic_android" />
-
-      <View
-        android:id="@+id/project_status"
-        android:layout_width="@dimen/project_hub_status_size"
-        android:layout_height="@dimen/project_hub_status_size"
-        android:layout_gravity="top|end"
-        android:background="@drawable/bg_project_hub_status"
-        android:contentDescription="@string/project_hub_status_active" />
-    </FrameLayout>
+        android:src="@drawable/ic_android"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <TextView
       android:id="@+id/project_name"
@@ -66,10 +70,21 @@
       tools:text="Versão 1.0 · Kotlin" />
 
     <TextView
+      android:id="@+id/project_path"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:gravity="center"
+      android:maxLines="2"
+      android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+      tools:text="/storage/emulated/0/Projetos/MeuApp" />
+
+    <TextView
       android:id="@+id/project_modified"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/content_padding"
+      android:layout_marginTop="@dimen/content_padding_half"
       android:ellipsize="end"
       android:gravity="center"
       android:maxLines="2"

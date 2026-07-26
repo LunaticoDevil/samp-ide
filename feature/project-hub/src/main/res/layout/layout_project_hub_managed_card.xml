@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:layout_margin="@dimen/content_padding"
+  android:clickable="true"
+  android:focusable="true"
+  android:foreground="?attr/selectableItemBackground"
+  app:cardElevation="@dimen/project_hub_card_elevation"
+  app:strokeColor="?attr/colorOutlineVariant"
+  app:strokeWidth="@dimen/project_hub_card_stroke">
+
+  <androidx.constraintlayout.widget.ConstraintLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/project_hub_project_card_min_height"
+    android:padding="@dimen/content_padding_double">
+
+    <View
+      android:id="@+id/managed_accent"
+      android:layout_width="@dimen/project_hub_group_color_width"
+      android:layout_height="0dp"
+      android:background="@color/project_hub_samp"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintStart_toStartOf="parent"
+      app:layout_constraintTop_toTopOf="parent" />
+
+    <ImageView
+      android:id="@+id/managed_icon"
+      android:layout_width="@dimen/project_hub_project_icon_size"
+      android:layout_height="@dimen/project_hub_project_icon_size"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:contentDescription="@null"
+      android:src="@drawable/ic_project_hub_samp"
+      app:layout_constraintBottom_toBottomOf="parent"
+      app:layout_constraintStart_toEndOf="@id/managed_accent"
+      app:layout_constraintTop_toTopOf="parent"
+      app:tint="@color/project_hub_samp" />
+
+    <TextView
+      android:id="@+id/managed_name"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/content_padding_double"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+      android:textStyle="bold"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintStart_toEndOf="@id/managed_icon"
+      app:layout_constraintTop_toTopOf="@id/managed_icon"
+      tools:text="Servidor principal" />
+
+    <TextView
+      android:id="@+id/managed_type"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+      app:layout_constraintEnd_toEndOf="@id/managed_name"
+      app:layout_constraintStart_toStartOf="@id/managed_name"
+      app:layout_constraintTop_toBottomOf="@id/managed_name"
+      tools:text="Servidor SA-MP" />
+
+    <TextView
+      android:id="@+id/managed_path"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+      app:layout_constraintEnd_toEndOf="@id/managed_name"
+      app:layout_constraintStart_toStartOf="@id/managed_name"
+      app:layout_constraintTop_toBottomOf="@id/managed_type"
+      tools:text="/storage/emulated/0/servidor" />
+
+    <TextView
+      android:id="@+id/managed_modified"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/content_padding_half"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+      app:layout_constraintEnd_toEndOf="@id/managed_name"
+      app:layout_constraintStart_toStartOf="@id/managed_name"
+      app:layout_constraintTop_toBottomOf="@id/managed_path"
+      tools:text="Modificado em 25 jul. 2026" />
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

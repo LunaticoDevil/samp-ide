@@ -9,13 +9,13 @@
 
 package com.itsaky.androidide.projecthub.ui
 
-import android.content.Context
 import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
@@ -25,24 +25,34 @@ import com.bumptech.glide.Glide
 import com.itsaky.androidide.projecthub.R
 import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubGroupCardBinding
 import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubGroupCardGridBinding
+import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubManagedCardBinding
+import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubManagedCardGridBinding
 import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubProjectCardBinding
 import com.itsaky.androidide.projecthub.databinding.LayoutProjectHubProjectCardGridBinding
 import com.itsaky.androidide.projecthub.model.GroupColor
 import com.itsaky.androidide.projecthub.model.GroupIcon
 import com.itsaky.androidide.projecthub.model.HubProject
+import com.itsaky.androidide.projecthub.model.ManagedItem
+import com.itsaky.androidide.projecthub.model.ManagedItemType
 import com.itsaky.androidide.projecthub.model.ProjectGroup
 import com.itsaky.androidide.projecthub.model.ProjectHubCatalog
 import com.itsaky.androidide.projecthub.model.ProjectHubFilter
+import com.itsaky.androidide.projecthub.model.ProjectHubItem
 import com.itsaky.androidide.projecthub.model.ProjectHubViewMode
 import com.itsaky.androidide.projecthub.model.ProjectStatus
+import com.itsaky.androidide.projecthub.model.groupItemCount
+import com.itsaky.androidide.projecthub.model.independentItems
+import com.itsaky.androidide.projecthub.model.showsGroups
 import com.itsaky.androidide.resources.R as ResourcesR
-import java.text.DateFormat
 import java.io.File
+import java.text.DateFormat
 import java.util.Date
 
 class ProjectHubAdapter(
   private val onProjectClick: (HubProject) -> Unit,
-  private val onProjectLongClick: (HubProject, android.view.View) -> Unit,
+  private val onProjectLongClick: (HubProject, View) -> Unit,
+  private val onManagedClick: (ManagedItem, View) -> Unit,
+  private val onManagedLongClick: (ManagedItem, View) -> Unit,
   private val onGroupClick: (ProjectGroup) -> Unit,
   private val onGroupLongClick: (ProjectGroup, View) -> Unit
 ) : ListAdapter<ProjectHubCard, RecyclerView.ViewHolder>(ProjectHubCardDiff) {
@@ -64,7 +74,8 @@ class ProjectHubAdapter(
 
   override fun getItemViewType(position: Int): Int = when (getItem(position)) {
     is ProjectHubCard.Group -> if (gridMode) VIEW_TYPE_GROUP_GRID else VIEW_TYPE_GROUP
-    is ProjectHubCard.Project -> if (gridMode) VIEW_TYPE_PROJECT_GRID else VIEW_TYPE_PROJECT
+    is ProjectHubCard.AndroidProject -> if (gridMode) VIEW_TYPE_PROJECT_GRID else VIEW_TYPE_PROJECT
+    is ProjectHubCard.Managed -> if (gridMode) VIEW_TYPE_MANAGED_GRID else VIEW_TYPE_MANAGED
   }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -79,8 +90,14 @@ class ProjectHubAdapter(
       VIEW_TYPE_PROJECT -> ProjectViewHolder(
         LayoutProjectHubProjectCardBinding.inflate(inflater, parent, false)
       )
-      else -> GridProjectViewHolder(
+      VIEW_TYPE_PROJECT_GRID -> GridProjectViewHolder(
         LayoutProjectHubProjectCardGridBinding.inflate(inflater, parent, false)
+      )
+      VIEW_TYPE_MANAGED -> ManagedViewHolder(
+        LayoutProjectHubManagedCardBinding.inflate(inflater, parent, false)
+      )
+      else -> GridManagedViewHolder(
+        LayoutProjectHubManagedCardGridBinding.inflate(inflater, parent, false)
       )
     }
   }
@@ -92,9 +109,14 @@ class ProjectHubAdapter(
         is GridGroupViewHolder -> holder.bind(card)
         else -> Unit
       }
-      is ProjectHubCard.Project -> when (holder) {
+      is ProjectHubCard.AndroidProject -> when (holder) {
         is ProjectViewHolder -> holder.bind(card.project)
         is GridProjectViewHolder -> holder.bind(card.project)
+        else -> Unit
+      }
+      is ProjectHubCard.Managed -> when (holder) {
+        is ManagedViewHolder -> holder.bind(card.item)
+        is GridManagedViewHolder -> holder.bind(card.item)
         else -> Unit
       }
     }
@@ -103,78 +125,80 @@ class ProjectHubAdapter(
   private inner class GridGroupViewHolder(
     private val binding: LayoutProjectHubGroupCardGridBinding
   ) : RecyclerView.ViewHolder(binding.root) {
-
-    fun bind(card: ProjectHubCard.Group) = binding.apply {
-      val context = root.context
-      val color = ContextCompat.getColor(context, card.group.color.colorResource())
-      groupColor.backgroundTintList = ColorStateList.valueOf(color)
-      groupIcon.setImageResource(card.group.icon.drawableResource())
-      groupIcon.imageTintList = ColorStateList.valueOf(color)
-      groupName.text = card.group.name
-      groupDescription.text = card.group.description
-      groupDescription.isVisible = card.group.description.isNotBlank()
-      groupProjectCount.text = context.resources.getQuantityString(
-        R.plurals.project_hub_group_project_count,
-        card.projectCount,
-        card.projectCount
-      )
-      root.setOnClickListener { onGroupClick(card.group) }
-      root.setOnLongClickListener {
-        onGroupLongClick(card.group, it)
-        true
-      }
-    }
+    fun bind(card: ProjectHubCard.Group) = binding.bindGroup(card)
   }
 
   private inner class GroupViewHolder(
     private val binding: LayoutProjectHubGroupCardBinding
   ) : RecyclerView.ViewHolder(binding.root) {
-
-    fun bind(card: ProjectHubCard.Group) = binding.apply {
-      val context = root.context
-      val color = ContextCompat.getColor(context, card.group.color.colorResource())
-      groupColor.backgroundTintList = ColorStateList.valueOf(color)
-      groupIcon.setImageResource(card.group.icon.drawableResource())
-      groupIcon.imageTintList = ColorStateList.valueOf(color)
-      groupName.text = card.group.name
-      groupDescription.text = card.group.description
-      groupDescription.isVisible = card.group.description.isNotBlank()
-      groupProjectCount.text = context.resources.getQuantityString(
-        R.plurals.project_hub_group_project_count,
-        card.projectCount,
-        card.projectCount
-      )
-      root.setOnClickListener { onGroupClick(card.group) }
-      root.setOnLongClickListener {
-        onGroupLongClick(card.group, it)
-        true
-      }
-    }
+    fun bind(card: ProjectHubCard.Group) = binding.bindGroup(card)
   }
 
   private inner class ProjectViewHolder(
     private val binding: LayoutProjectHubProjectCardBinding
   ) : RecyclerView.ViewHolder(binding.root) {
-
     fun bind(project: HubProject) {
-      binding.bindProject(
-        project,
-        { selected, _ -> onProjectClick(selected) },
-        onProjectLongClick
-      )
+      binding.bindProject(project, { selected, _ -> onProjectClick(selected) }, onProjectLongClick)
     }
   }
 
   private inner class GridProjectViewHolder(
     private val binding: LayoutProjectHubProjectCardGridBinding
   ) : RecyclerView.ViewHolder(binding.root) {
-
     fun bind(project: HubProject) {
-      binding.bindProject(
-        project,
-        { selected, _ -> onProjectClick(selected) },
-        onProjectLongClick
-      )
+      binding.bindProject(project, { selected, _ -> onProjectClick(selected) }, onProjectLongClick)
+    }
+  }
+
+  private inner class ManagedViewHolder(
+    private val binding: LayoutProjectHubManagedCardBinding
+  ) : RecyclerView.ViewHolder(binding.root) {
+    fun bind(item: ManagedItem) = binding.bindManaged(item, onManagedClick, onManagedLongClick)
+  }
+
+  private inner class GridManagedViewHolder(
+    private val binding: LayoutProjectHubManagedCardGridBinding
+  ) : RecyclerView.ViewHolder(binding.root) {
+    fun bind(item: ManagedItem) = binding.bindManaged(item, onManagedClick, onManagedLongClick)
+  }
+
+  private fun LayoutProjectHubGroupCardBinding.bindGroup(card: ProjectHubCard.Group) = apply {
+    val color = ContextCompat.getColor(root.context, card.group.color.colorResource())
+    groupColor.backgroundTintList = ColorStateList.valueOf(color)
+    groupIcon.setImageResource(card.group.icon.drawableResource())
+    groupIcon.imageTintList = ColorStateList.valueOf(color)
+    groupName.text = card.group.name
+    groupDescription.text = card.group.description
+    groupDescription.isVisible = card.group.description.isNotBlank()
+    groupProjectCount.text = root.resources.getQuantityString(
+      R.plurals.project_hub_group_project_count,
+      card.itemCount,
+      card.itemCount
+    )
+    root.setOnClickListener { onGroupClick(card.group) }
+    root.setOnLongClickListener {
+      onGroupLongClick(card.group, it)
+      true
+    }
+  }
+
+  private fun LayoutProjectHubGroupCardGridBinding.bindGroup(card: ProjectHubCard.Group) = apply {
+    val color = ContextCompat.getColor(root.context, card.group.color.colorResource())
+    groupColor.backgroundTintList = ColorStateList.valueOf(color)
+    groupIcon.setImageResource(card.group.icon.drawableResource())
+    groupIcon.imageTintList = ColorStateList.valueOf(color)
+    groupName.text = card.group.name
+    groupDescription.text = card.group.description
+    groupDescription.isVisible = card.group.description.isNotBlank()
+    groupProjectCount.text = root.resources.getQuantityString(
+      R.plurals.project_hub_group_project_count,
+      card.itemCount,
+      card.itemCount
+    )
+    root.setOnClickListener { onGroupClick(card.group) }
+    root.setOnLongClickListener {
+      onGroupLongClick(card.group, it)
+      true
     }
   }
 
@@ -183,28 +207,56 @@ class ProjectHubAdapter(
     const val VIEW_TYPE_PROJECT = 1
     const val VIEW_TYPE_GROUP_GRID = 2
     const val VIEW_TYPE_PROJECT_GRID = 3
+    const val VIEW_TYPE_MANAGED = 4
+    const val VIEW_TYPE_MANAGED_GRID = 5
   }
 }
 
-class ProjectCardsAdapter(
-  private val onProjectClick: (HubProject, View) -> Unit,
-  private val onProjectLongClick: (HubProject, View) -> Unit
-) : ListAdapter<HubProject, ProjectCardsAdapter.ProjectViewHolder>(HubProjectDiff) {
+class ProjectItemsAdapter(
+  private val onItemClick: (ProjectHubItem, View) -> Unit,
+  private val onItemLongClick: (ProjectHubItem, View) -> Unit
+) : ListAdapter<ProjectHubItem, RecyclerView.ViewHolder>(ProjectHubItemDiff) {
 
-  class ProjectViewHolder(
+  override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+    is ProjectHubItem.AndroidProject -> VIEW_TYPE_ANDROID
+    is ProjectHubItem.Managed -> VIEW_TYPE_MANAGED
+  }
+
+  override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+    val inflater = LayoutInflater.from(parent.context)
+    return if (viewType == VIEW_TYPE_ANDROID) {
+      AndroidViewHolder(LayoutProjectHubProjectCardBinding.inflate(inflater, parent, false))
+    } else {
+      ManagedViewHolder(LayoutProjectHubManagedCardBinding.inflate(inflater, parent, false))
+    }
+  }
+
+  override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+    when (val item = getItem(position)) {
+      is ProjectHubItem.AndroidProject -> (holder as AndroidViewHolder).binding.bindProject(
+        item.project,
+        { _, anchor -> onItemClick(item, anchor) },
+        { _, anchor -> onItemLongClick(item, anchor) }
+      )
+      is ProjectHubItem.Managed -> (holder as ManagedViewHolder).binding.bindManaged(
+        item.item,
+        { _, anchor -> onItemClick(item, anchor) },
+        { _, anchor -> onItemLongClick(item, anchor) }
+      )
+    }
+  }
+
+  private class AndroidViewHolder(
     val binding: LayoutProjectHubProjectCardBinding
   ) : RecyclerView.ViewHolder(binding.root)
 
-  override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProjectViewHolder {
-    return ProjectViewHolder(LayoutProjectHubProjectCardBinding.inflate(
-      LayoutInflater.from(parent.context),
-      parent,
-      false
-    ))
-  }
+  private class ManagedViewHolder(
+    val binding: LayoutProjectHubManagedCardBinding
+  ) : RecyclerView.ViewHolder(binding.root)
 
-  override fun onBindViewHolder(holder: ProjectViewHolder, position: Int) {
-    holder.binding.bindProject(getItem(position), onProjectClick, onProjectLongClick)
+  private companion object {
+    const val VIEW_TYPE_ANDROID = 0
+    const val VIEW_TYPE_MANAGED = 1
   }
 }
 
@@ -214,45 +266,19 @@ private fun LayoutProjectHubProjectCardBinding.bindProject(
   onLongClick: (HubProject, View) -> Unit
 ) {
   val context = root.context
-  val fallbackIcon = project.language.iconResource()
-  val statusName = context.getString(project.status.labelResource())
-
-  if (project.iconPath.isNullOrBlank()) {
-    Glide.with(projectIcon).clear(projectIcon)
-    projectIcon.setImageResource(fallbackIcon)
-  } else {
-    Glide.with(projectIcon)
-      .load(File(project.iconPath))
-      .placeholder(fallbackIcon)
-      .error(fallbackIcon)
-      .into(projectIcon)
-  }
+  bindProjectIcon(project, projectIcon)
   projectName.text = project.name
-  val version = project.version.takeUnless { it == "Unknown" }
-    ?: context.getString(R.string.project_hub_version_unknown)
-  val language = project.language.takeUnless { it == "Unknown" }
-    ?: context.getString(R.string.project_hub_language_unknown)
-  projectMetadata.text = context.getString(
-    R.string.project_hub_metadata,
-    version,
-    language
-  )
-  projectModified.text = context.getString(
-    R.string.project_hub_last_modified,
-    DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(project.lastModified))
-  )
+  projectMetadata.text = projectMetadata(context, project)
+  projectPath.text = project.path
+  projectModified.text = modifiedText(context, project.lastModified)
   projectStatus.backgroundTintList = ColorStateList.valueOf(
     ContextCompat.getColor(context, project.status.colorResource())
   )
   projectStatus.contentDescription = context.getString(
     R.string.project_hub_project_status_description,
-    statusName
+    context.getString(project.status.labelResource())
   )
-  root.setOnClickListener { onClick(project, it) }
-  root.setOnLongClickListener {
-    onLongClick(project, it)
-    true
-  }
+  root.setItemListeners(project, onClick, onLongClick)
 }
 
 private fun LayoutProjectHubProjectCardGridBinding.bindProject(
@@ -261,43 +287,92 @@ private fun LayoutProjectHubProjectCardGridBinding.bindProject(
   onLongClick: (HubProject, View) -> Unit
 ) {
   val context = root.context
-  val fallbackIcon = project.language.iconResource()
-  val statusName = context.getString(project.status.labelResource())
-
-  if (project.iconPath.isNullOrBlank()) {
-    Glide.with(projectIcon).clear(projectIcon)
-    projectIcon.setImageResource(fallbackIcon)
-  } else {
-    Glide.with(projectIcon)
-      .load(File(project.iconPath))
-      .placeholder(fallbackIcon)
-      .error(fallbackIcon)
-      .into(projectIcon)
-  }
+  bindProjectIcon(project, projectIcon)
   projectName.text = project.name
-  val version = project.version.takeUnless { it == "Unknown" }
-    ?: context.getString(R.string.project_hub_version_unknown)
-  val language = project.language.takeUnless { it == "Unknown" }
-    ?: context.getString(R.string.project_hub_language_unknown)
-  projectMetadata.text = context.getString(
-    R.string.project_hub_metadata,
-    version,
-    language
-  )
-  projectModified.text = context.getString(
-    R.string.project_hub_last_modified,
-    DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(project.lastModified))
-  )
+  projectMetadata.text = projectMetadata(context, project)
+  projectPath.text = project.path
+  projectModified.text = modifiedText(context, project.lastModified)
   projectStatus.backgroundTintList = ColorStateList.valueOf(
     ContextCompat.getColor(context, project.status.colorResource())
   )
   projectStatus.contentDescription = context.getString(
     R.string.project_hub_project_status_description,
-    statusName
+    context.getString(project.status.labelResource())
   )
-  root.setOnClickListener { onClick(project, it) }
-  root.setOnLongClickListener {
-    onLongClick(project, it)
+  root.setItemListeners(project, onClick, onLongClick)
+}
+
+private fun LayoutProjectHubManagedCardBinding.bindManaged(
+  item: ManagedItem,
+  onClick: (ManagedItem, View) -> Unit,
+  onLongClick: (ManagedItem, View) -> Unit
+) {
+  val context = root.context
+  val color = ContextCompat.getColor(context, item.type.colorResource())
+  managedAccent.backgroundTintList = ColorStateList.valueOf(color)
+  managedIcon.setImageResource(item.type.iconResource())
+  managedIcon.imageTintList = ColorStateList.valueOf(color)
+  managedName.text = item.name
+  managedType.setText(item.type.labelResource())
+  managedPath.text = item.path ?: context.getString(R.string.project_hub_managed_no_path)
+  managedModified.text = modifiedText(context, item.lastModified)
+  root.setItemListeners(item, onClick, onLongClick)
+}
+
+private fun LayoutProjectHubManagedCardGridBinding.bindManaged(
+  item: ManagedItem,
+  onClick: (ManagedItem, View) -> Unit,
+  onLongClick: (ManagedItem, View) -> Unit
+) {
+  val context = root.context
+  val color = ContextCompat.getColor(context, item.type.colorResource())
+  managedAccent.backgroundTintList = ColorStateList.valueOf(color)
+  managedIcon.setImageResource(item.type.iconResource())
+  managedIcon.imageTintList = ColorStateList.valueOf(color)
+  managedName.text = item.name
+  managedType.setText(item.type.labelResource())
+  managedPath.text = item.path ?: context.getString(R.string.project_hub_managed_no_path)
+  managedModified.text = modifiedText(context, item.lastModified)
+  root.setItemListeners(item, onClick, onLongClick)
+}
+
+private fun bindProjectIcon(project: HubProject, image: android.widget.ImageView) {
+  val fallbackIcon = project.language.iconResource()
+  if (project.iconPath.isNullOrBlank()) {
+    Glide.with(image).clear(image)
+    image.setImageResource(fallbackIcon)
+  } else {
+    Glide.with(image)
+      .load(File(project.iconPath))
+      .placeholder(fallbackIcon)
+      .error(fallbackIcon)
+      .into(image)
+  }
+}
+
+private fun projectMetadata(context: android.content.Context, project: HubProject): String {
+  val version = project.version.takeUnless { it == "Unknown" }
+    ?: context.getString(R.string.project_hub_version_unknown)
+  val language = project.language.takeUnless { it == "Unknown" }
+    ?: context.getString(R.string.project_hub_language_unknown)
+  return context.getString(R.string.project_hub_metadata, version, language)
+}
+
+private fun modifiedText(context: android.content.Context, modified: Long): String {
+  return context.getString(
+    R.string.project_hub_last_modified,
+    DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(modified))
+  )
+}
+
+private fun <T> View.setItemListeners(
+  item: T,
+  onClick: (T, View) -> Unit,
+  onLongClick: (T, View) -> Unit
+) {
+  setOnClickListener { onClick(item, it) }
+  setOnLongClickListener {
+    onLongClick(item, it)
     true
   }
 }
@@ -305,25 +380,30 @@ private fun LayoutProjectHubProjectCardGridBinding.bindProject(
 sealed interface ProjectHubCard {
   val stableId: String
 
-  data class Group(val group: ProjectGroup, val projectCount: Int) : ProjectHubCard {
+  data class Group(val group: ProjectGroup, val itemCount: Int) : ProjectHubCard {
     override val stableId: String = "group:${group.id}"
   }
 
-  data class Project(val project: HubProject) : ProjectHubCard {
+  data class AndroidProject(val project: HubProject) : ProjectHubCard {
     override val stableId: String = "project:${project.id}"
+  }
+
+  data class Managed(val item: ManagedItem) : ProjectHubCard {
+    override val stableId: String = "managed:${item.id}"
   }
 }
 
 internal fun ProjectHubCatalog.cards(filter: ProjectHubFilter): List<ProjectHubCard> = buildList {
-  if (filter != ProjectHubFilter.PROJECTS) {
+  if (filter.showsGroups()) {
     groups.sortedBy { it.name.lowercase() }.forEach { group ->
-      add(ProjectHubCard.Group(group, projects.count { it.groupId == group.id }))
+      add(ProjectHubCard.Group(group, groupItemCount(group.id)))
     }
   }
-  if (filter != ProjectHubFilter.GROUPS) {
-    projects.filter { it.groupId == null }
-      .sortedBy { it.name.lowercase() }
-      .forEach { add(ProjectHubCard.Project(it)) }
+  independentItems(filter).forEach { item ->
+    when (item) {
+      is ProjectHubItem.AndroidProject -> add(ProjectHubCard.AndroidProject(item.project))
+      is ProjectHubItem.Managed -> add(ProjectHubCard.Managed(item.item))
+    }
   }
 }
 
@@ -337,12 +417,12 @@ private object ProjectHubCardDiff : DiffUtil.ItemCallback<ProjectHubCard>() {
   }
 }
 
-private object HubProjectDiff : DiffUtil.ItemCallback<HubProject>() {
-  override fun areItemsTheSame(oldItem: HubProject, newItem: HubProject): Boolean {
-    return oldItem.id == newItem.id
+private object ProjectHubItemDiff : DiffUtil.ItemCallback<ProjectHubItem>() {
+  override fun areItemsTheSame(oldItem: ProjectHubItem, newItem: ProjectHubItem): Boolean {
+    return oldItem::class == newItem::class && oldItem.id == newItem.id
   }
 
-  override fun areContentsTheSame(oldItem: HubProject, newItem: HubProject): Boolean {
+  override fun areContentsTheSame(oldItem: ProjectHubItem, newItem: ProjectHubItem): Boolean {
     return oldItem == newItem
   }
 }
@@ -371,11 +451,33 @@ internal fun ProjectStatus.colorResource(): Int = when (this) {
   ProjectStatus.ERROR -> R.color.project_hub_status_error
 }
 
+@StringRes
 internal fun ProjectStatus.labelResource(): Int = when (this) {
   ProjectStatus.ACTIVE -> R.string.project_hub_status_active
   ProjectStatus.ATTENTION -> R.string.project_hub_status_attention
   ProjectStatus.PAUSED -> R.string.project_hub_status_paused
   ProjectStatus.ERROR -> R.string.project_hub_status_error
+}
+
+@DrawableRes
+internal fun ManagedItemType.iconResource(): Int = when (this) {
+  ManagedItemType.SAMP -> R.drawable.ic_project_hub_samp
+  ManagedItemType.OPENMP -> R.drawable.ic_project_hub_openmp
+  ManagedItemType.MYSQL -> R.drawable.ic_project_hub_mysql
+}
+
+@ColorRes
+internal fun ManagedItemType.colorResource(): Int = when (this) {
+  ManagedItemType.SAMP -> R.color.project_hub_samp
+  ManagedItemType.OPENMP -> R.color.project_hub_openmp
+  ManagedItemType.MYSQL -> R.color.project_hub_mysql
+}
+
+@StringRes
+internal fun ManagedItemType.labelResource(): Int = when (this) {
+  ManagedItemType.SAMP -> R.string.project_hub_samp
+  ManagedItemType.OPENMP -> R.string.project_hub_openmp
+  ManagedItemType.MYSQL -> R.string.project_hub_mysql
 }
 
 @DrawableRes

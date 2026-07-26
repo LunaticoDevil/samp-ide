@@ -8,4 +8,7 @@
   <color name="project_hub_status_attention">#ED9B00</color>
   <color name="project_hub_status_paused">#757575</color>
   <color name="project_hub_status_error">#BA1A1A</color>
+  <color name="project_hub_samp">#C26A2E</color>
+  <color name="project_hub_openmp">#2878A8</color>
+  <color name="project_hub_mysql">#4B6396</color>
 </resources>
