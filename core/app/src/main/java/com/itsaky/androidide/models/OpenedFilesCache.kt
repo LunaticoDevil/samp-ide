@@ -30,6 +30,11 @@ import java.io.Reader
 data class OpenedFilesCache(@SerializedName(KEY_SELECTED_FILE) val selectedFile: String,
   @SerializedName(KEY_ALL_FILES) val allFiles: List<OpenedFile>) {
 
+  fun selectedOpenedFile(): OpenedFile {
+    return allFiles.firstOrNull { it.filePath == selectedFile }
+      ?: OpenedFile(selectedFile, Range.NONE)
+  }
+
   companion object {
 
     private const val KEY_SELECTED_FILE = "selectedFile"

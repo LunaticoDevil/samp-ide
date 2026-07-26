@@ -54,6 +54,7 @@ class EditorViewModel : ViewModel() {
   private val _openedFiles = MutableLiveData<OpenedFilesCache>()
   private val _isBoundToBuildService = MutableLiveData(false)
   private val _files = MutableLiveData<MutableList<File>>(ArrayList())
+  private var openedFilesWriteJob: Job? = null
 
   /**
    * Holds information about the currently selected editor fragment. First value in the pair is the
@@ -259,8 +260,11 @@ class EditorViewModel : ViewModel() {
     }
   }
 
+  @Synchronized
   fun writeOpenedFiles(cache: OpenedFilesCache?) {
-    viewModelScope.launch(Dispatchers.IO) {
+    val previousWrite = openedFilesWriteJob
+    val job = viewModelScope.launch(Dispatchers.IO) {
+      previousWrite?.join()
       val file = getOpenedFilesCache(true)
 
       if (cache == null) {
@@ -272,9 +276,9 @@ class EditorViewModel : ViewModel() {
       val string = gson.toJson(cache)
       file.createNewFile()
       file.writeText(string)
-    }.also { job ->
-      handleOpenedFilesCacheJobCompletion(job, "write")
     }
+    openedFilesWriteJob = job
+    handleOpenedFilesCacheJobCompletion(job, "write")
   }
 
   @PublishedApi

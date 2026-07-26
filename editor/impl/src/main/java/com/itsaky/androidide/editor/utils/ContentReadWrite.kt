@@ -77,7 +77,10 @@ object ContentReadWrite {
    * @param progressConsumer A function to consume the read progress.
    */
   @JvmStatic
-  fun File.readContent(progressConsumer: ((Int) -> Unit)? = null): Content {
+  fun File.readContent(
+    progressConsumer: ((Int) -> Unit)? = null,
+    maxCharacters: Long = Long.MAX_VALUE
+  ): Content {
     val consumer = discreteProgressConsumer(progressConsumer = progressConsumer)
     return Content().apply {
       isUndoEnabled = false
@@ -86,7 +89,7 @@ object ContentReadWrite {
         input.reader().use { reader ->
           val buffer = CharArray(DEFAULT_BUFFER_SIZE * 2)
           val wrapper = CharArrayWrapper(buffer, 0)
-          var totalRead = 0.0
+          var totalRead = 0L
           var count: Int
           while (true) {
             count = reader.read(buffer)
@@ -98,11 +101,17 @@ object ContentReadWrite {
             }
 
             totalRead += count
+            if (totalRead > maxCharacters) {
+              throw IOException("File exceeds the editor character limit")
+            }
 
-            val progress = floor((totalRead / total) * 100).toInt()
+            val progress = floor((totalRead.toDouble() / total) * 100).toInt()
 
             if (buffer[count - 1] == '\r') {
               val peek = reader.read()
+              if (peek != -1 && ++totalRead > maxCharacters) {
+                throw IOException("File exceeds the editor character limit")
+              }
               if (peek == '\n'.code) {
                 wrapper.setDataCount(count - 1)
                 var line = lineCount - 1

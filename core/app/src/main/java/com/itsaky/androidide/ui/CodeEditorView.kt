@@ -45,6 +45,7 @@ import com.itsaky.androidide.preferences.internal.EditorPreferences
 import com.itsaky.androidide.syntax.colorschemes.SchemeAndroidIDE
 import com.itsaky.androidide.tasks.cancelIfActive
 import com.itsaky.androidide.tasks.runOnUiThread
+import com.itsaky.androidide.utils.EditorFilePolicy
 import com.itsaky.androidide.utils.customOrJBMono
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.LineSeparator
@@ -64,6 +65,7 @@ import org.greenrobot.eventbus.ThreadMode
 import org.slf4j.LoggerFactory
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 
 /**
  * A view that handles opened code editor.
@@ -74,7 +76,8 @@ import java.io.File
 class CodeEditorView(
   context: Context,
   file: File,
-  selection: Range
+  selection: Range,
+  private val onReadFailure: (() -> Unit)? = null
 ) : LinearLayoutCompat(context), Closeable {
 
   private var _binding: LayoutCodeEditorBinding? = null
@@ -264,12 +267,20 @@ class CodeEditorView(
 
       withEditingDisabled {
 
-        val content = withContext(readWriteContext) {
-          selection.validate()
-          file.readContent(this@CodeEditorView::updateReadWriteProgress)
-        }
+        try {
+          val content = withContext(readWriteContext) {
+            selection.validate()
+            file.readContent(
+              this@CodeEditorView::updateReadWriteProgress,
+              EditorFilePolicy.MAX_FILE_SIZE_BYTES
+            )
+          }
 
-        initializeContent(content, file, selection)
+          initializeContent(content, file, selection)
+        } catch (error: IOException) {
+          log.warn("Unable to read file into editor: {}", file, error)
+          onReadFailure?.invoke()
+        }
         _binding?.rwProgress?.isVisible = false
       }
     }

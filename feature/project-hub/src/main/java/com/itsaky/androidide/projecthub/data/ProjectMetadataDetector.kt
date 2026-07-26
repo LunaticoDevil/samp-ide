@@ -12,6 +12,7 @@ package com.itsaky.androidide.projecthub.data
 import com.itsaky.androidide.projecthub.model.HubProject
 import com.itsaky.androidide.projecthub.model.ProjectStatus
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 internal object ProjectMetadataDetector {
@@ -71,34 +72,52 @@ internal object ProjectMetadataDetector {
     )
 
     candidates.filter(File::isFile).forEachIndexed { index, file ->
-      runCatching {
-        val content = file.readText()
+      readMetadataText(file)?.let { content ->
         versionNamePattern.find(content)?.groupValues?.getOrNull(1)
           ?: if (index >= 2) {
             projectVersionPattern.find(content)?.groupValues?.getOrNull(1)
           } else {
             null
           }
-      }.getOrNull()?.takeIf(String::isNotBlank)?.let { return it }
+      }?.takeIf(String::isNotBlank)?.let { return it }
     }
 
     val properties = File(root, "gradle.properties")
-    if (properties.isFile) {
-      runCatching {
-        properties.useLines { lines ->
-          lines.firstNotNullOfOrNull { line ->
-            val key = line.substringBefore('=', "").trim()
-            if (key == "version" || key == "versionName") {
-              line.substringAfter('=', "").trim().takeIf(String::isNotBlank)
-            } else {
-              null
-            }
-          }
-        }
-      }.getOrNull()?.let { return it }
-    }
+    readMetadataText(properties)?.lineSequence()?.firstNotNullOfOrNull { line ->
+      val key = line.substringBefore('=', "").trim()
+      if (key == "version" || key == "versionName") {
+        line.substringAfter('=', "").trim().takeIf(String::isNotBlank)
+      } else {
+        null
+      }
+    }?.let { return it }
 
     return VERSION_UNKNOWN
+  }
+
+  private fun readMetadataText(file: File): String? {
+    if (!file.isFile || file.length() > MAX_METADATA_FILE_SIZE) {
+      return null
+    }
+    return try {
+      file.bufferedReader().use { reader ->
+        val content = StringBuilder()
+        val buffer = CharArray(DEFAULT_BUFFER_SIZE)
+        var count = reader.read(buffer)
+        while (count != -1) {
+          if (content.length + count > MAX_METADATA_CHARACTERS) {
+            return null
+          }
+          content.append(buffer, 0, count)
+          count = reader.read(buffer)
+        }
+        content.toString()
+      }
+    } catch (_: IOException) {
+      null
+    } catch (_: SecurityException) {
+      null
+    }
   }
 
   private fun languageFor(extension: String): String? = when (extension.lowercase()) {
@@ -114,12 +133,11 @@ internal object ProjectMetadataDetector {
       .takeIf(File::isFile)
       ?: File(root, "src/main/AndroidManifest.xml").takeIf(File::isFile)
       ?: return null
-    return runCatching {
-      val match = Regex("""android:icon\s*=\s*[\"']@(mipmap|drawable)/([^\"']+)[\"']""")
-        .find(manifest.readText())
-        ?: return@runCatching null
-      match.groupValues[1] to match.groupValues[2]
-    }.getOrNull()
+    val content = readMetadataText(manifest) ?: return null
+    val match = Regex("""android:icon\s*=\s*[\"']@(mipmap|drawable)/([^\"']+)[\"']""")
+      .find(content)
+      ?: return null
+    return match.groupValues[1] to match.groupValues[2]
   }
 
   private fun isLauncherImage(file: File, manifestIcon: Pair<String, String>?): Boolean {
@@ -148,6 +166,8 @@ internal object ProjectMetadataDetector {
   }
 
   private const val MAX_INSPECTED_FILES = 2_000
+  private const val MAX_METADATA_FILE_SIZE = 256L * 1024
+  private const val MAX_METADATA_CHARACTERS = 256 * 1024
   private const val LANGUAGE_UNKNOWN = "Não identificada"
   private const val VERSION_UNKNOWN = "Não informada"
 }

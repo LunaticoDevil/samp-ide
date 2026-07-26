@@ -15,6 +15,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.file.Files
 
 class ProjectMetadataDetectorTest {
@@ -90,5 +91,18 @@ class ProjectMetadataDetectorTest {
     val project = ProjectMetadataDetector.inspect(root)
 
     assertThat(project.iconPath).isEqualTo(icon.canonicalPath)
+  }
+
+  @Test
+  fun `ignores oversized metadata file`() {
+    val buildFile = File(root, "app/build.gradle.kts").apply {
+      parentFile?.mkdirs()
+      writeText("android { defaultConfig { versionName = \"9.9.9\" } }")
+    }
+    RandomAccessFile(buildFile, "rw").use { it.setLength(1024L * 1024) }
+
+    val project = ProjectMetadataDetector.inspect(root)
+
+    assertThat(project.version).isEqualTo("Não informada")
   }
 }

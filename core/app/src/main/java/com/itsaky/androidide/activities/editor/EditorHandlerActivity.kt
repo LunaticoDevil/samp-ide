@@ -55,6 +55,7 @@ import com.itsaky.androidide.projects.internal.ProjectManagerImpl
 import com.itsaky.androidide.tasks.executeAsync
 import com.itsaky.androidide.ui.CodeEditorView
 import com.itsaky.androidide.utils.DialogUtils.newYesNoDialog
+import com.itsaky.androidide.utils.EditorFilePolicy
 import com.itsaky.androidide.utils.IntentUtils.openImage
 import com.itsaky.androidide.utils.UniqueNameBuilder
 import com.itsaky.androidide.utils.flashSuccess
@@ -75,6 +76,7 @@ import kotlin.collections.set
 open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
 
   protected val isOpenedFilesSaved = AtomicBoolean(false)
+  private var isRestoringOpenedFile = true
 
   override fun doOpenFile(file: File, selection: Range?) {
     openFileAndSelect(file, selection)
@@ -114,14 +116,18 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     editorViewModel._filesSaving.observe(this) { invalidateOptionsMenu() }
 
     editorViewModel.observeFiles(this) {
+      if (isRestoringOpenedFile) {
+        return@observeFiles
+      }
       // rewrite the cached files index if there are any opened files
+      if (editorViewModel.getOpenedFileCount() == 0) {
+        editorViewModel.writeOpenedFiles(null)
+        editorViewModel.openedFilesCache = null
+        return@observeFiles
+      }
       val currentFile =
         getCurrentEditor()?.editor?.file?.absolutePath
-          ?: run {
-            editorViewModel.writeOpenedFiles(null)
-            editorViewModel.openedFilesCache = null
-            return@observeFiles
-          }
+          ?: return@observeFiles
       getOpenedFiles().also {
         val cache = OpenedFilesCache(currentFile, it)
         editorViewModel.writeOpenedFiles(cache)
@@ -181,18 +187,33 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
 
     try {
       editorViewModel.getOrReadOpenedFilesCache(this::onReadOpenedFilesCache)
-      editorViewModel.openedFilesCache = null
-    } catch (err: Throwable) {
+    } catch (err: Exception) {
+      isRestoringOpenedFile = false
       log.error("Failed to reopen recently opened files", err)
     }
   }
 
   private fun onReadOpenedFilesCache(cache: OpenedFilesCache?) {
-    cache ?: return
-    cache.allFiles.forEach { file ->
-      openFile(File(file.filePath), file.selection)
+    if (_binding == null || isFinishing || isDestroyed) {
+      return
     }
-    openFile(File(cache.selectedFile))
+    if (cache == null) {
+      isRestoringOpenedFile = false
+      return
+    }
+    val selected = cache.selectedOpenedFile()
+    val restored = try {
+      openFile(File(selected.filePath), selected.selection)
+    } finally {
+      isRestoringOpenedFile = false
+    }
+    if (restored == null) {
+      editorViewModel.writeOpenedFiles(null)
+    } else {
+      val sanitizedCache = OpenedFilesCache(selected.filePath, listOf(selected))
+      editorViewModel.openedFilesCache = sanitizedCache
+      editorViewModel.writeOpenedFiles(sanitizedCache)
+    }
   }
 
   override fun onPrepareOptionsMenu(menu: Menu): Boolean {
@@ -291,11 +312,16 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
   override fun openFile(file: File, selection: Range?): CodeEditorView? {
     val range = selection ?: Range.NONE
     if (ImageUtils.isImage(file)) {
-      openImage(this, file)
+      if (EditorFilePolicy.canOpen(file)) {
+        openImage(this, file)
+      }
       return null
     }
 
     val index = openFileAndGetIndex(file, range)
+    if (index < 0) {
+      return null
+    }
     val tab = content.tabs.getTabAt(index)
     if (tab != null && index >= 0 && !tab.isSelected) {
       tab.select()
@@ -318,7 +344,12 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
       return openedFileIndex
     }
 
-    if (!file.exists()) {
+    if (!EditorFilePolicy.canOpen(file)) {
+      log.warn(
+        "Cannot open {} because it is not a regular file or exceeds {} bytes",
+        file,
+        EditorFilePolicy.MAX_FILE_SIZE_BYTES
+      )
       return -1
     }
 
@@ -326,7 +357,11 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
 
     log.info("Opening file at index {} file:{}", position, file)
 
-    val editor = CodeEditorView(this, file, selection!!)
+    val editor = CodeEditorView(this, file, selection!!) {
+      if (_binding != null) {
+        findIndexOfEditorByFile(file).takeIf { it >= 0 }?.let { closeFile(it) }
+      }
+    }
     editor.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
 
     content.editorContainer.addView(editor)
