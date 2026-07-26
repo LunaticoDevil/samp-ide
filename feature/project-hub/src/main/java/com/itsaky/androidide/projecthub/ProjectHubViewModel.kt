@@ -323,21 +323,21 @@ class ProjectHubViewModel(
   }
 
   fun updateStatus(projectId: String, status: ProjectStatus) {
-    mutateCatalog("Unable to update project status") { catalog ->
+    mutateCatalog("Unable to update project status", mutation = { catalog ->
       catalog.copy(projects = catalog.projects.map { project ->
         if (project.id == projectId) project.copy(status = status) else project
       })
-    }
+    })
   }
 
   fun refreshProjects() {
-    mutateCatalog("Unable to refresh project metadata") { catalog ->
+    mutateCatalog("Unable to refresh project metadata", mutation = { catalog ->
       val projects = catalog.projects.map { project ->
         val root = File(project.path)
         if (root.isDirectory) ProjectMetadataDetector.inspect(root, project) else project
       }
       if (projects == catalog.projects) catalog else catalog.copy(projects = projects)
-    }
+    })
   }
 
   private fun mutateCatalog(
@@ -363,9 +363,9 @@ class ProjectHubViewModel(
   private fun updateDisplaySettings(
     mutation: (ProjectHubDisplaySettings) -> ProjectHubDisplaySettings
   ) {
-    mutateCatalog("Unable to update project hub display settings") { catalog ->
+    mutateCatalog("Unable to update project hub display settings", mutation = { catalog ->
       catalog.copy(displaySettings = mutation(catalog.effectiveDisplaySettings))
-    }
+    })
   }
 
   private suspend fun persist(catalog: ProjectHubCatalog) {
