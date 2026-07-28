@@ -279,6 +279,14 @@ public final class AppShell {
      */
     public void kill() {
         int pid = ShellUtils.getPid(mProcess);
+        if (pid <= 0) {
+            Logger.logWarn(LOG_TAG,
+                "Unable to resolve a valid pid for \"" +
+                    mExecutionCommand.getCommandIdAndLabelLogString() +
+                    "\" AppShell; using Process.destroyForcibly()");
+            mProcess.destroyForcibly();
+            return;
+        }
         try {
             // Send SIGKILL to process
             Os.kill(pid, OsConstants.SIGKILL);

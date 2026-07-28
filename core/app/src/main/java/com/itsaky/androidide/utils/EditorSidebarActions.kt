@@ -47,7 +47,11 @@ import com.itsaky.androidide.actions.sidebar.CloseProjectSidebarAction
 import com.itsaky.androidide.actions.sidebar.FileTreeSidebarAction
 import com.itsaky.androidide.actions.sidebar.PreferencesSidebarAction
 import com.itsaky.androidide.actions.sidebar.TerminalSidebarAction
+import com.itsaky.androidide.app.IDEApplication
 import com.itsaky.androidide.fragments.sidebar.EditorSidebarFragment
+import com.itsaky.androidide.lookup.Lookup
+import com.itsaky.androidide.process.ProcessRunner
+import com.itsaky.androidide.processrunner.ProcessRunnerSidebarAction
 import java.lang.ref.WeakReference
 
 
@@ -62,11 +66,17 @@ internal object EditorSidebarActions {
   @JvmStatic
   fun registerActions(context: Context) {
     val registry = ActionsRegistry.getInstance()
+    val lookup = Lookup.getDefault()
+    if (lookup.lookup(ProcessRunner::class.java) == null) {
+      val application = context.applicationContext as IDEApplication
+      lookup.register(ProcessRunner::class.java, application.processRunner)
+    }
     var order = -1
 
     @Suppress("KotlinConstantConditions")
     registry.registerAction(FileTreeSidebarAction(context, ++order))
     registry.registerAction(BuildVariantsSidebarAction(context, ++order))
+    registry.registerAction(ProcessRunnerSidebarAction(context, ++order))
     registry.registerAction(ChatSidebarAction(context, ++order))
     registry.registerAction(TerminalSidebarAction(context, ++order))
     registry.registerAction(PreferencesSidebarAction(context, ++order))

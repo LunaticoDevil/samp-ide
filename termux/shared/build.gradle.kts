@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.common.termuxAmLib)
 
     implementation(projects.core.common)
+    implementation(projects.core.process)
     implementation(projects.core.resources)
     implementation(projects.termux.view)
     implementation(projects.utilities.buildInfo)

@@ -1,0 +1,11 @@
+<resources>
+  <string name="process_panel_title">Processos</string>
+  <string name="process_working_directory">Diretorio de trabalho</string>
+  <string name="process_run_uname">Executar uname</string>
+  <string name="process_run_list">Listar raiz</string>
+  <string name="process_cancel">Cancelar processo</string>
+  <string name="process_stdout">Saida</string>
+  <string name="process_stderr">Erros</string>
+  <string name="process_no_output">Nenhuma saida.</string>
+  <string name="process_no_errors">Nenhum erro.</string>
+</resources>
