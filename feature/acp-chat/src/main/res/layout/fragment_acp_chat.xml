@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+  <TextView
+      android:id="@+id/chat_status"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+  <TextView
+      android:id="@+id/chat_cwd"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="2dp"
+      android:ellipsize="middle"
+      android:fontFamily="monospace"
+      android:maxLines="1"
+      android:textAppearance="?attr/textAppearanceBodySmall" />
+
+  <androidx.core.widget.NestedScrollView
+      android:id="@+id/transcript_scroll"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="8dp"
+      android:layout_weight="1"
+      android:fillViewport="true">
+
+    <TextView
+        android:id="@+id/chat_transcript"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:textIsSelectable="true"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+  </androidx.core.widget.NestedScrollView>
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/acp_chat_message_hint">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/message_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top|start"
+        android:imeOptions="actionNone"
+        android:inputType="textCapSentences|textMultiLine"
+        android:maxLength="32768"
+        android:maxLines="5"
+        android:minLines="2" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:gravity="end"
+      android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/cancel_generation"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/acp_chat_cancel"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/retry_connection"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/acp_chat_retry"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/send_message"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:enabled="false"
+        android:text="@string/acp_chat_send"
+        app:icon="@drawable/ic_acp_send" />
+  </LinearLayout>
+</LinearLayout>

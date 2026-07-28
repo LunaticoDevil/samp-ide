@@ -33,6 +33,9 @@ import androidx.work.WorkManager
 import com.blankj.utilcode.util.ThrowableUtils.getFullStackTrace
 import com.google.android.material.color.DynamicColors
 import com.itsaky.androidide.BuildConfig
+import com.itsaky.androidide.acp.AcpClient
+import com.itsaky.androidide.acpchat.AcpRuntimeRegistry
+import com.itsaky.androidide.acpchat.DefaultAcpRuntimeRegistry
 import com.itsaky.androidide.activities.CrashHandlerActivity
 import com.itsaky.androidide.activities.editor.IDELogcatReader
 import com.itsaky.androidide.buildinfo.BuildInfo
@@ -58,6 +61,7 @@ import com.itsaky.androidide.utils.VMUtils
 import com.itsaky.androidide.utils.flashError
 import com.termux.app.TermuxApplication
 import com.termux.shared.reflection.ReflectionUtils
+import com.termux.shared.shell.command.runner.TermuxDuplexProcessRunner
 import com.termux.shared.shell.command.runner.TermuxProcessRunner
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -77,6 +81,9 @@ class IDEApplication : TermuxApplication() {
   private var uncaughtExceptionHandler: UncaughtExceptionHandler? = null
   private var ideLogcatReader: IDELogcatReader? = null
   val processRunner: ProcessRunner by lazy { TermuxProcessRunner(this) }
+  val acpRuntimeRegistry: AcpRuntimeRegistry by lazy {
+    DefaultAcpRuntimeRegistry(AcpClient(TermuxDuplexProcessRunner(this)))
+  }
 
   init {
     if (!VMUtils.isJvm()) {

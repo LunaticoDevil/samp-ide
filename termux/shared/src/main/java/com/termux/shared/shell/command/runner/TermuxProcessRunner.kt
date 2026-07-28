@@ -244,19 +244,27 @@ class TermuxProcessRunner internal constructor(
   }
 }
 
-private class TermuxProcessPreparer(private val context: Context) : ProcessRequestPreparer {
+internal class TermuxProcessPreparer(private val context: Context) : ProcessRequestPreparer {
 
   override fun prepare(request: ProcessRequest): PreparedProcess {
+    return prepare(request.executable, request.arguments, request.workingDirectory)
+  }
+
+  fun prepare(
+    executableValue: String,
+    arguments: List<String>,
+    requestedWorkingDirectory: File
+  ): PreparedProcess {
     ensureBootstrapReady()
-    require(request.workingDirectory.isDirectory) {
-      "Diretorio de trabalho indisponivel: ${request.workingDirectory.path}"
+    require(requestedWorkingDirectory.isDirectory) {
+      "Diretorio de trabalho indisponivel: ${requestedWorkingDirectory.path}"
     }
 
-    val workingDirectory = request.workingDirectory.canonicalFile
-    val executable = resolveExecutable(request.executable, workingDirectory)
+    val workingDirectory = requestedWorkingDirectory.canonicalFile
+    val executable = resolveExecutable(executableValue, workingDirectory)
     val childCommand = TermuxShellUtils.setupShellCommandArguments(
       executable.absolutePath,
-      request.arguments.toTypedArray()
+      arguments.toTypedArray()
     )
     val supervisor = ensureSupervisorScript()
     val shell = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR, "sh")
@@ -376,8 +384,10 @@ internal fun buildSupervisorScript(binDirectory: String): String {
       }
 
       trap interrupted TERM INT HUP
-      "${binDirectory}/setsid" "${'$'}@" &
+      exec 3<&0
+      "${binDirectory}/setsid" "${'$'}@" <&3 3<&- &
       child=${'$'}!
+      exec 3<&-
       if [ "${'$'}signal_pending" -eq 1 ]; then
         cleanup_group
         exit 143

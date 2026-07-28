@@ -29,6 +29,7 @@ import com.blankj.utilcode.util.SizeUtils
 import com.blankj.utilcode.util.ThreadUtils
 import com.itsaky.androidide.R
 import com.itsaky.androidide.R.string
+import com.itsaky.androidide.app.IDEApplication
 import com.itsaky.androidide.databinding.LayoutSearchProjectBinding
 import com.itsaky.androidide.flashbar.Flashbar
 import com.itsaky.androidide.fragments.sheets.ProgressSheet
@@ -160,6 +161,9 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
   override fun onPause() {
     super.onPause()
     if (isDestroying) {
+      runCatching { ProjectManagerImpl.getInstance().projectDir }
+        .getOrNull()
+        ?.let { (application as IDEApplication).acpRuntimeRegistry.closeProject(it) }
       // reset these values here
       // sometimes, when the IDE closed and reopened instantly, these values prevent initialization
       // of the project

@@ -61,6 +61,7 @@ class EditorSidebarFragment : FragmentWithBinding<FragmentEditorSidebarBinding>(
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
+    EditorSidebarActions.registerActions(requireContext())
     EditorSidebarActions.setup(this)
   }
 

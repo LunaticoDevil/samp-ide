@@ -137,6 +137,7 @@ rootProject.name = "AndroidIDE"
 
 // keep this sorted alphabetically
 include(
+  ":acp:client",
   ":annotation:annotations",
   ":annotation:processors",
   ":annotation:processors-ksp",
@@ -157,8 +158,9 @@ include(
   ":event:eventbus",
   ":event:eventbus-android",
   ":event:eventbus-events",
-  ":feature:project-hub",
+  ":feature:acp-chat",
   ":feature:process-runner",
+  ":feature:project-hub",
   ":java:javac-services",
   ":java:lsp",
   ":logging:idestats",

@@ -139,6 +139,7 @@ dependencies {
   implementation(libs.composite.javapoet)
 
   // Local projects here
+  implementation(projects.acp.client)
   implementation(projects.core.actions)
   implementation(projects.core.common)
   implementation(projects.core.indexingApi)
@@ -152,6 +153,7 @@ dependencies {
   implementation(projects.event.eventbus)
   implementation(projects.event.eventbusAndroid)
   implementation(projects.event.eventbusEvents)
+  implementation(projects.feature.acpChat)
   implementation(projects.feature.projectHub)
   implementation(projects.feature.processRunner)
   implementation(projects.java.javacServices)

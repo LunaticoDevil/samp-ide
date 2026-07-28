@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="acp_chat_title">Chat IA</string>
+  <string name="acp_chat_empty">Envie uma mensagem para iniciar uma sessao neste projeto.</string>
+  <string name="acp_chat_message_hint">Mensagem</string>
+  <string name="acp_chat_send">Enviar</string>
+  <string name="acp_chat_cancel">Cancelar</string>
+  <string name="acp_chat_retry">Tentar novamente</string>
+</resources>

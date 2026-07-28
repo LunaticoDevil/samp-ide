@@ -59,6 +59,40 @@ class ProcessSupervisorScriptTest {
       .isGreaterThan(script.indexOf("wait \"\u0024child\""))
   }
 
+  @Test
+  fun `supervisor preserves stdin for background child`() {
+    val binDirectory = File("/usr/bin")
+    assumeTrue(File(binDirectory, "setsid").canExecute())
+    assumeTrue(File("/bin/sh").canExecute())
+
+    val directory = Files.createTempDirectory("process-supervisor-stdin-test").toFile()
+    val script = File(directory, "supervise.sh").apply {
+      writeText(buildSupervisorScript(binDirectory.path))
+      setExecutable(true)
+    }
+    val process = ProcessBuilder(
+      "/bin/sh",
+      script.path,
+      "/bin/sh",
+      "-c",
+      "IFS= read -r line; printf '%s\\n' \"${'$'}line\""
+    ).start()
+
+    try {
+      process.outputStream.bufferedWriter().use { writer ->
+        writer.write("acp-frame")
+        writer.newLine()
+      }
+
+      assertThat(process.waitFor(2, TimeUnit.SECONDS)).isTrue()
+      assertThat(process.inputStream.bufferedReader().readText().trim()).isEqualTo("acp-frame")
+    } finally {
+      if (process.isAlive) process.destroyForcibly()
+      script.delete()
+      directory.delete()
+    }
+  }
+
   private fun isProcessAlive(pid: String): Boolean {
     return ProcessBuilder("kill", "-0", pid).start().waitFor() == 0
   }

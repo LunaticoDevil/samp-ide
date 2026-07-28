@@ -35,6 +35,8 @@ import com.google.android.material.navigation.NavigationBarMenuView
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import com.itsaky.androidide.acpchat.AcpChatSidebarAction
+import com.itsaky.androidide.acpchat.AcpRuntimeRegistry
 import com.itsaky.androidide.actions.ActionData
 import com.itsaky.androidide.actions.ActionItem
 import com.itsaky.androidide.actions.ActionsRegistry
@@ -42,7 +44,6 @@ import com.itsaky.androidide.actions.FillMenuParams
 import com.itsaky.androidide.actions.SidebarActionItem
 import com.itsaky.androidide.actions.internal.DefaultActionsRegistry
 import com.itsaky.androidide.actions.sidebar.BuildVariantsSidebarAction
-import com.itsaky.androidide.actions.sidebar.ChatSidebarAction
 import com.itsaky.androidide.actions.sidebar.CloseProjectSidebarAction
 import com.itsaky.androidide.actions.sidebar.FileTreeSidebarAction
 import com.itsaky.androidide.actions.sidebar.PreferencesSidebarAction
@@ -71,13 +72,17 @@ internal object EditorSidebarActions {
       val application = context.applicationContext as IDEApplication
       lookup.register(ProcessRunner::class.java, application.processRunner)
     }
+    if (lookup.lookup(AcpRuntimeRegistry::class.java) == null) {
+      val application = context.applicationContext as IDEApplication
+      lookup.register(AcpRuntimeRegistry::class.java, application.acpRuntimeRegistry)
+    }
     var order = -1
 
     @Suppress("KotlinConstantConditions")
     registry.registerAction(FileTreeSidebarAction(context, ++order))
     registry.registerAction(BuildVariantsSidebarAction(context, ++order))
     registry.registerAction(ProcessRunnerSidebarAction(context, ++order))
-    registry.registerAction(ChatSidebarAction(context, ++order))
+    registry.registerAction(AcpChatSidebarAction(context, ++order))
     registry.registerAction(TerminalSidebarAction(context, ++order))
     registry.registerAction(PreferencesSidebarAction(context, ++order))
     registry.registerAction(CloseProjectSidebarAction(context, ++order))
@@ -120,6 +125,9 @@ internal object EditorSidebarActions {
 
       return@FillMenuParams try {
         controller.navigate(action.id, navOptions {
+          popUpTo(FileTreeSidebarAction.ID) {
+            saveState = true
+          }
           launchSingleTop = true
           restoreState = true
         })
