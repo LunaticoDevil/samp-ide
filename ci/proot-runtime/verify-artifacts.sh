@@ -51,6 +51,7 @@ expected = {
             "sourceUrl": "https://github.com/termux/proot/archive/v5.1.107.88.zip",
             "sourceSha256": "07afb6c4540ef50d49519e62c76c3c021990cc36e121dd1348c6eb52c9c35f81",
             "license": "GPL-2.0-or-later",
+            "patches": ["0001-use-generic-termux-exec-path.patch"],
         },
         "libtalloc": {
             "version": "2.4.3",

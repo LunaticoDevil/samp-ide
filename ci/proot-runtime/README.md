@@ -22,6 +22,9 @@ licenses. The resulting PRoot package is GPL-2.0-or-later, `libtalloc` is LGPL-3
 `libandroid-shmem` is BSD-3-Clause. Corresponding source URLs and hashes are preserved in
 `runtime-manifest.json`.
 
+The PRoot overlay changes one diagnostic string that hardcodes `com.termux`; it does not change
+path translation or process behavior. The patch name is recorded in the manifest.
+
 ## Exit gate
 
 The CI artifact proves only that the Android ARM64 packages build with the app prefix. F3-g remains

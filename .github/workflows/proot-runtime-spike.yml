@@ -35,6 +35,8 @@ jobs:
         run: |
           cp ci/proot-runtime/packages/proot/build.sh \
             "$RUNNER_TEMP/terminal-packages/packages/proot/build.sh"
+          cp ci/proot-runtime/packages/proot/0001-use-generic-termux-exec-path.patch \
+            "$RUNNER_TEMP/terminal-packages/packages/proot/0001-use-generic-termux-exec-path.patch"
           cp ci/proot-runtime/packages/libtalloc/build.sh \
             "$RUNNER_TEMP/terminal-packages/packages/libtalloc/build.sh"
           cp ci/proot-runtime/packages/libandroid-shmem/build.sh \
