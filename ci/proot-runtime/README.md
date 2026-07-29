@@ -7,6 +7,7 @@ binary. It does not install a rootfs or change the app runtime.
 
 - the AndroidIDE package toolchain is checked out at an exact commit;
 - the container image is selected by OCI digest;
+- Android NDK r26b is provisioned by the pinned toolchain with its official SHA-256;
 - every package source has an expected SHA-256 in its recipe;
 - CI rejects a PRoot binary that references the `com.termux` prefix;
 - CI uploads PRoot and its two runtime dependencies with generated checksums.

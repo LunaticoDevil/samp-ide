@@ -40,6 +40,12 @@ jobs:
           cp ci/proot-runtime/packages/libandroid-shmem/build.sh \
             "$RUNNER_TEMP/terminal-packages/packages/libandroid-shmem/build.sh"
 
+      - name: Provision pinned Android NDK
+        working-directory: ${{ runner.temp }}/terminal-packages
+        env:
+          TERMUX_BUILDER_IMAGE_NAME: ghcr.io/termux/package-builder@sha256:fa23eb4238ef8eda877cd991a06152ce76e9f274d1cae0d42f28fee3e5cd6016
+        run: ./scripts/run-docker.sh ./scripts/setup-android-sdk.sh
+
       - name: Build source-pinned ARM64 packages
         working-directory: ${{ runner.temp }}/terminal-packages
         env:

@@ -41,6 +41,8 @@ expected = {
         "terminalPackagesRepository": "https://github.com/AndroidIDEOfficial/terminal-packages.git",
         "terminalPackagesCommit": "0c82b58d6d521948d25808a8bc2840a303341cb4",
         "builderImage": "ghcr.io/termux/package-builder@sha256:fa23eb4238ef8eda877cd991a06152ce76e9f274d1cae0d42f28fee3e5cd6016",
+        "androidNdkVersion": "26b",
+        "androidNdkSha256": "ad73c0370f0b0a87d1671ed2fd5a9ac9acfd1eb5c43a7fbfbd330f85d19dd632",
     },
     "packages": {
         "proot": {
