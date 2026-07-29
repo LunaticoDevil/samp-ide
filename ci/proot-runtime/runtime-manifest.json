@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "architecture": "aarch64",
+  "appPrefix": "/data/data/com.itsaky.androidide/files/usr",
+  "build": {
+    "terminalPackagesRepository": "https://github.com/AndroidIDEOfficial/terminal-packages.git",
+    "terminalPackagesCommit": "0c82b58d6d521948d25808a8bc2840a303341cb4",
+    "builderImage": "ghcr.io/termux/package-builder@sha256:fa23eb4238ef8eda877cd991a06152ce76e9f274d1cae0d42f28fee3e5cd6016"
+  },
+  "packages": {
+    "proot": {
+      "version": "5.1.107.88",
+      "commit": "7b8181ae44aefac377d8ae11664d80962ce5b743",
+      "sourceUrl": "https://github.com/termux/proot/archive/v5.1.107.88.zip",
+      "sourceSha256": "07afb6c4540ef50d49519e62c76c3c021990cc36e121dd1348c6eb52c9c35f81",
+      "license": "GPL-2.0-or-later"
+    },
+    "libtalloc": {
+      "version": "2.4.3",
+      "sourceUrl": "https://www.samba.org/ftp/talloc/talloc-2.4.3.tar.gz",
+      "sourceSha256": "dc46c40b9f46bb34dd97fe41f548b0e8b247b77a918576733c528e83abd854dd",
+      "license": "LGPL-3.0-or-later"
+    },
+    "libandroidShmem": {
+      "version": "0.7",
+      "commit": "7f0bd7e25dbdd146265aff7c6a890029e374622d",
+      "sourceUrl": "https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz",
+      "sourceSha256": "1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e867",
+      "license": "BSD-3-Clause"
+    }
+  },
+  "guest": {
+    "debianTag": "bookworm-20260713-slim",
+    "debianRegistry": "registry-1.docker.io/library/debian",
+    "debianArm64ManifestSha256": "9b67294679b30e5d6ab257b40594feeb4a4b81f7fcf4131f4decf0d6a212a9b0",
+    "debianArm64LayerSha256": "53bb9e501f1803aca595be8d902a62cea6bf4d996ce6f7dfe16c1c97be343e6c",
+    "opencodeVersion": "1.18.9",
+    "opencodeCommit": "f28d72d15e00f51f7e30f9cbf08b810f292bb3ee",
+    "opencodeReleaseUrl": "https://github.com/anomalyco/opencode/releases/tag/v1.18.9",
+    "opencodeAsset": "opencode-linux-arm64.tar.gz",
+    "opencodeAssetSha256": "b16bd7593ea960a25d9c6849b3023bcd9b9244a6f51675341fd2052043b0670f"
+  }
+}

@@ -1,0 +1,71 @@
+name: PRoot runtime spike
+
+on:
+  push:
+    branches: [ "fase/**" ]
+    paths:
+      - '.github/workflows/proot-runtime-spike.yml'
+      - 'ci/proot-runtime/**'
+  workflow_dispatch: { }
+
+permissions: {}
+
+jobs:
+  build_proot_aarch64:
+    name: Build PRoot for app prefix
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Checkout pinned AndroidIDE package toolchain
+        run: |
+          git init "$RUNNER_TEMP/terminal-packages"
+          git -C "$RUNNER_TEMP/terminal-packages" remote add origin \
+            https://github.com/AndroidIDEOfficial/terminal-packages.git
+          git -C "$RUNNER_TEMP/terminal-packages" fetch --depth 1 origin \
+            0c82b58d6d521948d25808a8bc2840a303341cb4
+          git -C "$RUNNER_TEMP/terminal-packages" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/terminal-packages" rev-parse HEAD)" = \
+            "0c82b58d6d521948d25808a8bc2840a303341cb4"
+
+      - name: Apply audited package recipes
+        run: |
+          cp ci/proot-runtime/packages/proot/build.sh \
+            "$RUNNER_TEMP/terminal-packages/packages/proot/build.sh"
+          cp ci/proot-runtime/packages/libtalloc/build.sh \
+            "$RUNNER_TEMP/terminal-packages/packages/libtalloc/build.sh"
+          cp ci/proot-runtime/packages/libandroid-shmem/build.sh \
+            "$RUNNER_TEMP/terminal-packages/packages/libandroid-shmem/build.sh"
+
+      - name: Build source-pinned ARM64 packages
+        working-directory: ${{ runner.temp }}/terminal-packages
+        env:
+          TERMUX_BUILDER_IMAGE_NAME: ghcr.io/termux/package-builder@sha256:fa23eb4238ef8eda877cd991a06152ce76e9f274d1cae0d42f28fee3e5cd6016
+        run: ./scripts/run-docker.sh ./build-package.sh -F -a aarch64 proot
+
+      - name: Verify prefix, ELF and package set
+        run: bash ci/proot-runtime/verify-artifacts.sh "$RUNNER_TEMP/terminal-packages/output" ci/proot-runtime/runtime-manifest.json
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/proot-runtime-artifacts"
+          cp "$RUNNER_TEMP/terminal-packages/output/proot_5.1.107.88_aarch64.deb" \
+            "$RUNNER_TEMP/proot-runtime-artifacts/"
+          cp "$RUNNER_TEMP/terminal-packages/output/libtalloc_2.4.3_aarch64.deb" \
+            "$RUNNER_TEMP/proot-runtime-artifacts/"
+          cp "$RUNNER_TEMP/terminal-packages/output/libandroid-shmem_0.7_aarch64.deb" \
+            "$RUNNER_TEMP/proot-runtime-artifacts/"
+          cp ci/proot-runtime/runtime-manifest.json "$RUNNER_TEMP/proot-runtime-artifacts/"
+          cd "$RUNNER_TEMP/proot-runtime-artifacts"
+          sha256sum *.deb runtime-manifest.json > SHA256SUMS
+
+      - name: Upload spike artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proot-runtime-aarch64
+          path: ${{ runner.temp }}/proot-runtime-artifacts/
+          if-no-files-found: error
+          retention-days: 14
