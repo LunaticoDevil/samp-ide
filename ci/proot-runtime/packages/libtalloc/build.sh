@@ -53,6 +53,9 @@ EOF
 }
 
 termux_step_post_make_install() {
+	patchelf --set-rpath "$TERMUX_PREFIX/lib" \
+		"$TERMUX_PREFIX/lib/libtalloc.so.${TERMUX_PKG_VERSION}"
+
 	cd $TERMUX_PKG_SRCDIR/bin/default
 	$AR rcu libtalloc.a talloc*.o
 	install -Dm600 libtalloc.a $TERMUX_PREFIX/lib/libtalloc.a

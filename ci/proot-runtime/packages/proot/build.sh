@@ -18,6 +18,8 @@ termux_step_pre_configure() {
 }
 
 termux_step_post_make_install() {
+	patchelf --set-rpath "$TERMUX_PREFIX/lib" "$TERMUX_PREFIX/bin/proot"
+
 	mkdir -p $TERMUX_PREFIX/share/man/man1
 	install -m600 $TERMUX_PKG_SRCDIR/doc/proot/man.1 $TERMUX_PREFIX/share/man/man1/proot.1
 

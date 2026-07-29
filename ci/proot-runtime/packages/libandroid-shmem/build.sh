@@ -9,3 +9,8 @@ TERMUX_PKG_SHA256=1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e8
 TERMUX_PKG_BREAKS="libandroid-shmem-dev"
 TERMUX_PKG_REPLACES="libandroid-shmem-dev"
 TERMUX_PKG_BUILD_IN_SRC=true
+
+termux_step_post_make_install() {
+	patchelf --set-rpath "$TERMUX_PREFIX/lib" \
+		"$TERMUX_PREFIX/lib/libandroid-shmem.so"
+}
